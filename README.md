@@ -2,6 +2,15 @@
 
 NTS MIS Officer test (5 December 2026) ki tayyari ke liye web quiz. Ek ek sawal aata hai, aap A/B/C/D dabate hain, foran ✅ ya ❌ milta hai, aur ghalat jawab par pen aur page se aasan tareeka likha hota hai (test mein calculator nahi hoga).
 
+## Naya design (mobile friendly)
+
+- Phone par neeche tab bar (Home, Practice, Result, Aur), bade tap wale options, neeche fixed "Agla sawal" button.
+- Passage wale sawal mein passage upar, laptop par passage ek taraf aur sawal doosri taraf.
+- Home par din ginti, progress, har section ka score ("Kamzor" ka nishan) aur din ka silsila.
+- Roshan, andhera aur auto theme. Likhai ka size chhota se bohat bada tak.
+- Phone par app ki tarah install ho sakta hai (Android: Install app, iPhone: Share > Add to Home Screen) aur bina internet ke bhi khulta hai.
+- Result mein gol chart, section ke hisaab se bars aur ghalat sawalon ka review.
+
 ## Kya kya hai
 
 - 100 sawal ka round: Analytical 28, Passage 20 (2 passage), Basic Maths 18, English 14, IQ 10, MS Excel 10.
@@ -15,7 +24,7 @@ NTS MIS Officer test (5 December 2026) ki tayyari ke liye web quiz. Ek ek sawal 
 
 ## Kholne ka tareeka
 
-1. Repo download karein (Code > Download ZIP) aur `index.html` double click karein. Internet ki zaroorat nahi.
+1. Repo download karein (Code > Download ZIP) aur `index.html` double click karein. Internet ki zaroorat nahi (sirf fonts ke liye chahiye, na ho to bhi chalta hai).
 2. Ya GitHub Pages: Settings > Pages. **Private repo par Pages ke liye GitHub ka paid plan chahiye.** Free plan par repo public karna parta hai.
 
 ## Naye sawal (GitHub Actions)
