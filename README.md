@@ -11,6 +11,19 @@ NTS MIS Officer test (5 December 2026) ki tayyari ke liye web quiz. Ek ek sawal 
 - Phone par app ki tarah install ho sakta hai (Android: Install app, iPhone: Share > Add to Home Screen) aur bina internet ke bhi khulta hai.
 - Result mein gol chart, section ke hisaab se bars aur ghalat sawalon ka review.
 
+## Naye features (v3)
+
+- **AI tutor**: har sawal ke baad "AI se samjho" dabayein, AI aasan Roman Urdu mein pen aur page ka tareeka batata hai. Phir aap "Aur poochho" se follow-up sawal kar sakte hain.
+- **AI se naye sawal**: Practice tab mein section chun kar AI se naye sawal banwayein.
+- **AI Coach**: aap ke score dekh kar aaj ka plan aur baaqi dino ka plan.
+- **Mock test**: 100 sawal, 90 minute ka timer, jawab aakhir mein, sawalon ki list aur nishan.
+- **Aaj ka revision**: ghalat sawal 1, 3, 7, 14 din baad khud wapas aate hain.
+- **Rozana goal**, kamzor topics (series, percent, syllogism waghera), har section ka ausat waqt.
+- **Yaad rakhne wali cheezein**: squares, cubes, formulas, Excel, grammar ki ek page ki list.
+
+### AI kaise chalayein
+App ke andar **Aur** tab mein apni free API key daalein (Google Gemini: aistudio.google.com/apikey, ya Groq: console.groq.com/keys, ya OpenRouter: openrouter.ai/keys). Key sirf aap ke browser mein rehti hai, repo ya backup mein nahi jati. AI ko sirf sawal ka text jata hai.
+
 ## Kya kya hai
 
 - 100 sawal ka round: Analytical 28, Passage 20 (2 passage), Basic Maths 18, English 14, IQ 10, MS Excel 10.
