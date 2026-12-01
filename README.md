@@ -20,7 +20,7 @@ NTS MIS Officer test (5 December 2026) ki tayyari ke liye web quiz. Ek ek sawal 
 
 ## Naye sawal (GitHub Actions)
 
-`.github/workflows/update-questions.yml` roz raat (02:23 UTC) chalta hai, TestPointPK ke agle pages parhta hai, sirf achhe sawal rakhta hai, duplicate hata kar `data/questions.json` aur `data/questions.js` update karta hai.
+`.github/workflows/update-questions.yml` har 6 ghante baad chalta hai, TestPointPK ke agle pages parhta hai, sirf achhe sawal rakhta hai, duplicate hata kar `data/questions.json` aur `data/questions.js` update karta hai.
 
 Abhi chalane ke liye: repo ke **Actions** tab > **Update questions** > **Run workflow**. Phir `git pull` karein ya ZIP dobara download karein.
 
