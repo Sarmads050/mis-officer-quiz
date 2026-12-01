@@ -207,7 +207,34 @@
   /* ---------- AI ---------- */
   const AI_DEFAULT = { gemini: "gemini-2.5-flash", groq: "llama-3.3-70b-versatile", openrouter: "meta-llama/llama-3.3-70b-instruct:free" };
   const SYS_TUTOR = "You are a kind teacher for the NTS MIS Officer test in Pakistan. The student is a beginner. Reply in very simple English: short sentences and easy words. There is no calculator in the test, so give the easiest pen-and-paper method in short numbered steps: first why the correct answer is right, then a shortcut trick, then one short thing to remember. Use fewer than 120 words. If the given correct answer looks wrong to you, say so clearly and show your working.";
-  async function callAI(system, messages, maxTokens) {
+  async function getJSON(url, headers) {
+    let res; try { res = await fetch(url, { headers: headers || {} }); } catch (e) { throw new Error("net"); }
+    if (!res.ok) { const e = new Error("http"); e.status = res.status; throw e; }
+    return res.json();
+  }
+  /* Ask the service which models this key can use, then pick a good one. Used when a model name gives error 404. */
+  async function detectModel() {
+    try {
+      if (AI.provider === "gemini") {
+        const j = await getJSON("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=" + encodeURIComponent(AI.key));
+        const names = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).indexOf("generateContent") >= 0).map((m) => m.name.replace(/^models\//, ""));
+        const ok = names.filter((n) => /^gemini-/.test(n) && !/(image|tts|live|embedding|audio|robotics|computer|vision|learnlm|thinking-exp)/i.test(n));
+        const ver = (n) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]);
+        ok.sort((x, y) => (ver(y) - ver(x)) || ((/flash/.test(y) && !/lite/.test(y)) - (/flash/.test(x) && !/lite/.test(x))) || ((/lite/.test(x)) - (/lite/.test(y))) || ((/preview|exp/.test(x)) - (/preview|exp/.test(y))));
+        const flash = ok.filter((n) => /flash/.test(n) && !/lite/.test(n) && !/preview|exp/.test(n));
+        return flash[0] || ok[0] || names[0] || "";
+      }
+      if (AI.provider === "groq") {
+        const j = await getJSON("https://api.groq.com/openai/v1/models", { Authorization: "Bearer " + AI.key });
+        const ids = (j.data || []).map((m) => m.id).filter((n) => !/whisper|tts|guard|prompt|embed/i.test(n));
+        return ids.filter((n) => /llama.*70b.*versatile/i.test(n))[0] || ids.filter((n) => /llama|gpt-oss|qwen/i.test(n))[0] || ids[0] || "";
+      }
+      const j = await getJSON("https://openrouter.ai/api/v1/models");
+      const free = (j.data || []).map((m) => m.id).filter((n) => /:free$/.test(n));
+      return free.filter((n) => /llama.*70b|gemma.*27b|qwen.*(72b|32b)/i.test(n))[0] || free.filter((n) => /llama|gemma|qwen|mistral/i.test(n))[0] || free[0] || "";
+    } catch (e) { return ""; }
+  }
+  async function callAI(system, messages, maxTokens, retried) {
     if (!AI || !AI.key) throw new Error("nokey");
     const model = AI.model || AI_DEFAULT[AI.provider], mt = maxTokens || 1100;
     let url, opt, pick;
@@ -222,6 +249,10 @@
     }
     let res;
     try { res = await fetch(url, opt); } catch (e) { throw new Error("net"); }
+    if (res.status === 404 && !retried) {
+      const m = await detectModel();
+      if (m && m !== model) { AI.model = m; saveAI(); return callAI(system, messages, maxTokens, true); }
+    }
     if (!res.ok) { const e = new Error("http"); e.status = res.status; throw e; }
     const out = pick(await res.json());
     if (!out.trim()) throw new Error("empty");
@@ -232,6 +263,7 @@
     if (e.message === "net") return "Could not reach the AI service. Check your internet and try again.";
     if (e.message === "empty") return "The AI sent an empty answer. Please try again.";
     if (e.status === 401 || e.status === 403 || e.status === 400) return "The key or model does not look right (code " + e.status + "). Check the More tab.";
+    if (e.status === 404) return "The AI model was not found (code 404). In the More tab, clear the Model box and tap Test. If it still fails, try another service.";
     if (e.status === 429) return "The free AI limit is used up for now. Try again later.";
     return "The AI did not answer (code " + (e.status || "?") + ").";
   }
@@ -568,7 +600,7 @@
       case "aitest": {
         const k = document.getElementById("aikey").value.trim(), st = document.getElementById("aistatus");
         AI.provider = document.getElementById("aiprov").value; AI.model = document.getElementById("aimodel").value.trim(); if (k) AI.key = k; saveAI();
-        st.textContent = "Testing..."; try { const r = await callAI("Reply with one short sentence in simple English.", [{ role: "user", content: "Say hello." }], 60); st.textContent = "It works. The AI said: " + r.replace(/\*\*/g, "").slice(0, 80); } catch (er) { st.textContent = aiError(er); } break;
+        st.textContent = "Testing..."; try { const r = await callAI("Reply with one short sentence in simple English.", [{ role: "user", content: "Say hello." }], 60); st.textContent = "It works. Model: " + (AI.model || AI_DEFAULT[AI.provider]) + ". The AI said: " + r.replace(/\*\*/g, "").slice(0, 80); } catch (er) { st.textContent = aiError(er); } break;
       }
       case "bkcopy": copyText(exportText()); break;
       case "bkfile": { const blob = new Blob([exportText()], { type: "application/json" }), u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = "mis-quiz-backup-" + today() + ".json"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); toast("Your backup file is downloading"); break; }
