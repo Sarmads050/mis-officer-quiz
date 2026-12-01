@@ -103,7 +103,7 @@
   function initState() {
     ST = lsGet("mis.state", null) || {};
     ST.rounds = ST.rounds || []; ST.doubt = ST.doubt || []; ST.log = ST.log || {}; ST.settings = ST.settings || {};
-    ST.srs = ST.srs || {}; ST.custom = ST.custom || {}; ST.time = ST.time || {};
+    ST.srs = ST.srs || {}; ST.custom = ST.custom || {}; ST.time = ST.time || {}; ST.saved = ST.saved || [];
     AI = lsGet("mis.ai", null) || { provider: "gemini", key: "", model: "" };
     indexAll();
     if (!ST.srsSeeded) { wrongIds().forEach((id) => { ST.srs[id] = { box: 0, due: today() }; }); ST.srsSeeded = 1; save(); }
@@ -198,10 +198,11 @@
   }
   const tabs = [["home", "Home", ICON.home], ["practice", "Practice", ICON.practice], ["stats", "Result", ICON.stats], ["more", "More", ICON.more]];
   const renderTabs = (active) => { tabbar.innerHTML = tabs.map((t) => '<button class="tab" data-go="' + t[0] + '"' + (t[0] === active ? ' aria-current="page"' : "") + ">" + t[2] + "<span>" + t[1] + "</span></button>").join(""); };
-  const appbar = (title, sub) => '<div class="appbar"><div class="logo"><i>MIS</i><div>' + esc(title) + (sub ? "<small>" + esc(sub) + "</small>" : "") + '</div></div><button class="iconbtn" data-a="theme" aria-label="Change theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div>';
+  const appbar = (title, sub) => '<div class="appbar"><button class="logo" data-go="home" aria-label="Go to Home"><i>MIS</i><span class="lt">' + esc(title) + (sub ? "<small>" + esc(sub) + "</small>" : "") + '</span></button><button class="iconbtn" data-a="theme" aria-label="Change theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div>';
   const aiReady = () => !!(AI && AI.key);
   const noKey = () => '<div class="tip"><h4>AI is off</h4><p>To use AI, first add your free key. <button class="linkbtn" data-go="more" style="display:inline">Go to the More tab</button></p></div>';
   const md = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-*] /gm, "• ").replace(/\n/g, "<br>");
+  const FOOT = '<p class="foot">This is not an official NTS paper. Questions come from free websites and Model Paper 2. Answers can be wrong, so double-check.</p>';
   const sparkIc = ICON.spark.replace("<svg", '<svg class="ic"');
 
   /* ---------- AI ---------- */
@@ -347,7 +348,7 @@
       ST.rounds.slice().reverse().slice(0, 6).forEach((r) => { const tt = tally([r]); x += "<tr><td>" + r.n + (r.mock ? " (mock)" : r.kind === "quick" ? " (quick)" : "") + "</td><td>" + tt.n + "/" + r.items.length + "</td><td>" + tt.c + "</td></tr>"; });
       x += "</tbody></table></section>";
     }
-    return x + "</div>";
+    return x + FOOT + "</div>";
   }
 
   function viewPractice() {
@@ -356,6 +357,8 @@
     x += '<section class="card"><h3 style="font-size:1.05rem">Choose a section</h3><div class="row" style="margin-top:12px">' + FULL.map(([k]) => '<button class="chip' + (k === s ? " on" : "") + '" data-a="psec" data-sec="' + k + '">' + SEC[k] + "</button>").join("") + '</div><p class="small muted" style="margin:12px 0">' + (s === "passage" ? "You get one full passage (9 or 10 questions)." : "This section has " + (D.bank[s].length + cn) + " questions. You get 20 at a time.") + '</p><button class="btn block" data-a="prac" data-sec="' + s + '">' + ICON.play + "Start " + SEC[s] + " practice</button></section>";
     x += '<div class="grid2"><section class="card"><h3 style="font-size:1.02rem">Wrong questions</h3><p class="small muted" style="margin:4px 0 12px">Questions you got wrong before.</p><button class="btn soft block" data-a="mist"' + (wn ? "" : " disabled") + ">Practise " + wn + "</button></section>";
     x += '<section class="card"><h3 style="font-size:1.02rem">Doubt questions</h3><p class="small muted" style="margin:4px 0 12px">Questions you marked as having a wrong answer.</p><button class="btn soft block" data-a="doubts"' + (dn ? "" : " disabled") + ">View " + dn + "</button></section></div>";
+    const sv = ST.saved.filter((id) => BYID[id]).length;
+    x += '<section class="card"><div class="row" style="justify-content:space-between"><div><h3 style="font-size:1.02rem">★ Saved questions</h3><p class="small muted">Questions you starred to look at again.</p></div><button class="btn soft" data-a="saved"' + (sv ? "" : " disabled") + ">View " + sv + "</button></div></section>";
     x += '<section class="card aicard"><h3 style="font-size:1.05rem">' + sparkIc + ' AI: new questions</h3><p class="small muted" style="margin:4px 0 12px">The AI makes new questions for the section chosen above. AI questions and answers can be wrong. If you doubt one, tap "I think the answer is wrong".</p>';
     x += s === "passage" ? '<p class="small muted">AI questions are not available for passages. Choose another section.</p>' : '<div class="row"><input id="aitopic" type="text" placeholder="Topic (optional), for example percentage" aria-label="Topic" style="flex:1;min-width:160px"><div class="seg" role="group"><button data-a="aicount" data-n="5" aria-pressed="' + ((ST.settings.aicount || 5) == 5) + '">5</button><button data-a="aicount" data-n="10" aria-pressed="' + ((ST.settings.aicount || 5) == 10) + '">10</button></div></div><button class="btn block" style="margin-top:12px" data-a="aigen"' + (busy ? " disabled" : "") + ">" + (busy ? "AI is making questions..." : "Make questions") + "</button>" + (ai ? "" : '<p class="small muted" style="margin-top:8px">First add a free key in the <button class="linkbtn" data-go="more" style="display:inline">More tab</button>.</p>');
     x += "</section>";
@@ -412,7 +415,7 @@
     x += '<section><details class="acc"><summary>How do I use this?</summary><div class="b"><ol class="steps"><li>On Home, tap <b>New round</b>.</li><li>Pick an answer. You see ✅ or ❌ and an easy way to solve it.</li><li>Tap <b>Explain with AI</b> for an even easier explanation (needs a key).</li><li>For real test practice, choose <b>Mock test</b>.</li></ol></div></details>';
     x += '<details class="acc"><summary>How do I get a free AI key?</summary><div class="b"><ol class="steps"><li>Open <b>aistudio.google.com/apikey</b> with your Google account and tap "Create API key" (it is free).</li><li>Copy the key, paste it above, keep the service on "Google Gemini", then tap Save and Test.</li><li>If Gemini does not work, you can also get a free key from <b>console.groq.com/keys</b> or <b>openrouter.ai/keys</b>.</li></ol></div></details>';
     x += '<details class="acc"><summary>How do I keep my progress safe?</summary><div class="b"><p>Your progress saves after every answer. Before you clear browser data or change phones, use <b>Copy text</b> or <b>Download file</b>. On the new device, use <b>Paste text</b> or <b>Open file</b>.</p></div></details>';
-    x += '<details class="acc"><summary>Where do the questions come from?</summary><div class="b"><p>These are not official NTS papers. ' + n + ' questions come from free websites (TestPointPK, studyandexam.com) and the Model Paper 2 questions were written by me. AI questions are marked separately. Answers can be wrong, so tap "I think the answer is wrong" if you doubt one. New questions are added every 6 hours. Last update: ' + esc(D.updated || "-") + ".</p></div></details></section></div>";
+    x += '<details class="acc"><summary>Where do the questions come from?</summary><div class="b"><p>These are not official NTS papers. ' + n + ' questions come from free websites (TestPointPK, studyandexam.com) and the Model Paper 2 questions were written by me. AI questions are marked separately. Answers can be wrong, so tap "I think the answer is wrong" if you doubt one. New questions are added every 6 hours. Last update: ' + esc(D.updated || "-") + ".</p></div></details></section>" + FOOT + "</div>";
     return x;
   }
 
@@ -432,7 +435,10 @@
       if (q.x) x += '<details class="note-d"><summary>' + noteLabel(q) + "</summary><div>" + esc(q.x) + "</div></details>";
       x += '<div class="row"><button class="btn soft" data-a="aiexplain">' + ICON.spark + "Explain with AI</button><button class=\"linkbtn\" data-a=\"doubt\">" + (dq ? "Remove doubt mark" : "I think the answer is wrong") + '</button></div><div id="aibox" class="stack">' + aiBoxHtml(id) + "</div></div>";
     }
-    x += '</div></div><div class="actionbar"><div class="in">';
+    x += '</div></div><p class="kbd">Keyboard: press A, B, C or D to answer, then Enter for the next question.</p>';
+    const front = CUR.items.findIndex((z, i) => { const v = ansOf(i); return v === null || v === undefined; }), fr = front < 0 ? n - 1 : front;
+    x += '<details class="jump"><summary>Question list (' + answered + " / " + n + " answered)</summary><div class=\"cells\">" + CUR.items.map((z, i) => { const v = ansOf(i), qq = BYID[z], st = v === null || v === undefined ? "" : v === -1 ? " sk" : qq && v === qq.a ? " ok" : " no"; return '<button class="cell' + st + (i === CUR.i ? " cur" : "") + '" data-a="qgo" data-i="' + i + '"' + (i > fr ? " disabled" : "") + ' aria-label="Question ' + (i + 1) + '">' + (i + 1) + "</button>"; }).join("") + "</div></details>";
+    x += '<div class="actionbar"><div class="in"><button class="btn alt" data-a="qprev"' + (CUR.i === 0 ? " disabled" : "") + ' aria-label="Previous question">' + ICON.back + "</button>";
     x += locked ? '<button class="btn" data-a="next" id="nextbtn">' + (CUR.i === n - 1 ? "See result" : "Next question") + " " + ICON.arrow + "</button>" : '<button class="btn alt" data-a="skip">Skip</button><button class="btn" disabled>Choose an answer</button>';
     return x + "</div></div>";
   }
@@ -440,7 +446,7 @@
     const prev = CUR.i > 0 && BYID[CUR.items[CUR.i - 1]], first = q.p && !(prev && prev.pid === q.pid);
     let x = '<div class="qlayout' + (q.p ? " has-passage" : "") + '">';
     if (q.p) x += '<details class="passage"' + (first || innerWidth >= 900 ? " open" : "") + "><summary>" + esc(q.p.label) + '</summary><div class="txt">' + q.p.text.split(/\n+/).map((t) => "<p>" + esc(t) + "</p>").join("") + "</div></details>";
-    x += '<div class="qcard"><div class="qmeta">' + (q.s ? '<span class="src">' + esc(q.s) + "</span>" : "") + "</div>";
+    x += '<div class="qcard"><div class="qmeta">' + (q.s ? '<span class="src">' + esc(q.s) + "</span>" : "") + (mock ? "" : '<button class="star" data-a="save" aria-pressed="' + (ST.saved.indexOf(q.id) >= 0) + '" aria-label="Save this question">' + (ST.saved.indexOf(q.id) >= 0 ? "★ Saved" : "☆ Save") + "</button>") + "</div>";
     if (q.g && HINTG[q.g]) x += '<div class="qhint">' + HINTG[q.g] + "</div>";
     x += '<div class="qtext">' + esc(q.q) + '</div><div class="opts" role="group" aria-label="Options">';
     q.o.forEach((t, k) => {
@@ -458,8 +464,10 @@
     if (k !== -1 && k >= q.o.length) return;
     if (CUR.round) { CUR.round.ans[CUR.i] = k; CUR.round.idx = Math.max(CUR.round.idx, CUR.i + 1); } else CUR.answers[CUR.i] = k;
     ST.log[today()] = (ST.log[today()] || 0) + 1;
-    if (k !== -1) { srsUpdate(q, k === q.a); recordTime(q, Date.now() - (CUR.t0 || Date.now())); }
+    if (k !== -1) { srsUpdate(q, k === q.a); recordTime(q, Date.now() - (CUR.t0 || Date.now())); CUR.run = k === q.a ? (CUR.run || 0) + 1 : 0; }
     save();
+    if (CUR.run === 5 || CUR.run === 10) toast(CUR.run + " correct in a row! 🔥");
+    else if (ST.log[today()] === goal()) toast("Daily goal reached! 🎉");
     if (navigator.vibrate && k !== -1) try { navigator.vibrate(k === q.a ? 15 : [30, 40, 30]); } catch (e) {}
     draw();
     const v = document.getElementById("verdict"); if (v) v.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -503,13 +511,13 @@
     let x = appbar("Result", CUR.title) + '<div class="stack">' + resultBlock(t);
     if (CUR.round && CUR.round.mock && CUR.round.mock.used != null) x += '<section class="card"><b>Time:</b> ' + fmt(CUR.round.mock.used) + " of 90:00 used.</section>";
     if (CUR.round) { const o = tally(ST.rounds); x += '<section class="card"><h3 style="font-size:1.05rem">Overall (from the first question)</h3><div class="counts" style="margin-top:10px"><div class="g"><span>✅ Correct</span><b>' + o.c + '</b></div><div class="b"><span>❌ Wrong</span><b>' + o.w + '</b></div><div class="s"><span>⏭️ Skipped</span><b>' + o.s + "</b></div></div></section>"; }
-    x += '<div class="grid2"><button class="btn block" data-a="newround" data-kind="full">New round (100)</button><button class="btn alt block" data-a="mist">Practise wrong questions</button></div>';
-    let rev = "";
-    r[0].items.forEach((id, i) => {
-      const q = BYID[id], a = r[0].ans[i]; if (!q || a === null || a === undefined || a === q.a) return;
-      rev += '<details class="rev"><summary><span class="small muted">Question ' + (i + 1) + " &middot; " + SEC_SHORT[q.sec] + '</span><span class="q">' + esc(q.q) + '</span></summary><div class="body"><div>' + (a === -1 ? "⏭️ Skipped" : "❌ Your answer: (" + L[a] + ") " + esc(q.o[a])) + "</div><div>✅ Correct: <b>(" + L[q.a] + ") " + esc(q.o[q.a]) + '</b></div><div class="tip"><p>' + esc(tipFor(q)) + "</p></div></div></details>";
-    });
-    return x + '<h2 class="h-sec">Wrong and skipped questions</h2>' + (rev || '<div class="card empty"><b>No mistakes!</b>You got every question right.</div>') + "</div>";
+    x += '<div class="grid2"><button class="btn block" data-a="newround" data-kind="full">New round (100)</button><button class="btn alt block" data-a="mist">Practise wrong questions</button></div><button class="btn ghost" data-a="share" style="justify-self:start">Share my result</button>';
+    const f = CUR.rev || "wrong", all = r[0].items.map((id, i) => ({ q: BYID[id], a: r[0].ans[i], i })).filter((o) => o.q && o.a !== null && o.a !== undefined);
+    const cnt = { all: all.length, wrong: all.filter((o) => o.a !== o.q.a).length, skipped: all.filter((o) => o.a === -1).length, saved: all.filter((o) => ST.saved.indexOf(o.q.id) >= 0).length };
+    const keep = all.filter((o) => f === "all" || (f === "wrong" && o.a !== o.q.a) || (f === "skipped" && o.a === -1) || (f === "saved" && ST.saved.indexOf(o.q.id) >= 0));
+    x += '<h2 class="h-sec">Review your answers</h2><div class="row" style="margin-bottom:10px">' + [["wrong", "Wrong"], ["skipped", "Skipped"], ["saved", "Saved"], ["all", "All"]].map((c) => '<button class="chip' + (f === c[0] ? " on" : "") + '" data-a="rev" data-f="' + c[0] + '">' + c[1] + " (" + cnt[c[0]] + ")</button>").join("") + "</div>";
+    const rev = keep.map((o) => { const q = o.q, a = o.a; return '<details class="rev"><summary><span class="small muted">Question ' + (o.i + 1) + " &middot; " + SEC_SHORT[q.sec] + (ST.saved.indexOf(q.id) >= 0 ? " &middot; ★" : "") + '</span><span class="q">' + esc(q.q) + '</span></summary><div class="body"><div>' + (a === -1 ? "⏭️ Skipped" : a === q.a ? "✅ Your answer: (" + L[a] + ") " + esc(q.o[a]) : "❌ Your answer: (" + L[a] + ") " + esc(q.o[a])) + "</div>" + (a === q.a ? "" : "<div>✅ Correct: <b>(" + L[q.a] + ") " + esc(q.o[q.a]) + "</b></div>") + '<div class="tip"><p>' + esc(tipFor(q)) + "</p></div></div></details>"; }).join("");
+    return x + (rev || '<div class="card empty"><b>' + (f === "wrong" ? "No mistakes!" : "Nothing here") + "</b>" + (f === "wrong" ? "You got every question right." : "No questions match this filter.") + "</div>") + "</div>";
   }
 
   /* ---------- routing and drawing ---------- */
@@ -528,6 +536,8 @@
     else if (r === "more") html = viewMore();
     else if (r === "notes") html = viewNotes();
     else { r = "home"; html = viewHome(); }
+    const TITLES = { home: "Home", practice: "Practice", stats: "Total result", more: "More", notes: "Quick notes", done: "Result", quiz: CUR ? "Question " + (CUR.i + 1) + " of " + CUR.items.length : "Quiz" };
+    document.title = (TITLES[r] || "Home") + " | MIS Officer Practice Test";
     root.innerHTML = '<div class="view' + (r !== lastRoute ? " anim" : "") + '">' + html + "</div>";
     lastRoute = r;
     renderTabs(r === "done" ? "stats" : r === "notes" ? "practice" : r);
@@ -544,11 +554,20 @@
     return shuffle(D.bank[sec].concat(ST.custom[sec] || [])).slice(0, 20).map((q) => q.id);
   }
 
+  function shareResult() {
+    const t = tally(CUR && CUR.round ? [CUR.round] : [{ items: CUR.items, ans: CUR.items.map((z, i) => ansOf(i)) }]);
+    const text = "I scored " + t.c + " / " + t.n + " (" + (t.n ? Math.round(t.c / t.n * 100) : 0) + "%) on the MIS Officer practice test. Correct " + t.c + ", wrong " + t.w + ", skipped " + t.s + ".";
+    const url = location.origin + location.pathname;
+    if (navigator.share) navigator.share({ title: "MIS Officer Practice Test", text, url }).catch(() => {});
+    else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text + " " + url).then(() => toast("Result copied. Paste it anywhere to share."), () => toast(text));
+    else toast(text);
+  }
+
   /* ---------- backup ---------- */
-  const exportText = () => JSON.stringify({ rounds: ST.rounds, doubt: ST.doubt, log: ST.log, settings: ST.settings, srs: ST.srs, custom: ST.custom, time: ST.time, coach: ST.coach, chatImported: ST.chatImported });
+  const exportText = () => JSON.stringify({ rounds: ST.rounds, doubt: ST.doubt, saved: ST.saved, log: ST.log, settings: ST.settings, srs: ST.srs, custom: ST.custom, time: ST.time, coach: ST.coach, chatImported: ST.chatImported });
   function importText(txt) {
     const o = JSON.parse(txt); if (!o || !Array.isArray(o.rounds)) throw new Error("bad");
-    ST.rounds = o.rounds; ST.doubt = o.doubt || []; ST.log = o.log || {}; ST.settings = o.settings || ST.settings; ST.srs = o.srs || {}; ST.custom = o.custom || {}; ST.time = o.time || {}; ST.coach = o.coach; ST.srsSeeded = 1; ST.chatImported = 1;
+    ST.rounds = o.rounds; ST.doubt = o.doubt || []; ST.saved = o.saved || []; ST.log = o.log || {}; ST.settings = o.settings || ST.settings; ST.srs = o.srs || {}; ST.custom = o.custom || {}; ST.time = o.time || {}; ST.coach = o.coach; ST.srsSeeded = 1; ST.chatImported = 1;
     indexAll(); save(); applySettings();
   }
   function importChat(silent) {
@@ -588,6 +607,12 @@
       case "mist": { const w = wrongIds(); if (w.length) startQuiz(shuffle(w), { title: "Wrong questions" }); break; }
       case "doubts": { const d = ST.doubt.filter((id) => BYID[id]); if (d.length) startQuiz(shuffle(d), { title: "Doubt questions" }); break; }
       case "skip": choose(-1); break;
+      case "qprev": if (CUR && CUR.i > 0) { CUR.i--; draw(); window.scrollTo(0, 0); } break;
+      case "qgo": CUR.i = +b.getAttribute("data-i"); draw(); window.scrollTo(0, 0); break;
+      case "save": { const id = CUR.items[CUR.i], k = ST.saved.indexOf(id); if (k >= 0) ST.saved.splice(k, 1); else { ST.saved.push(id); toast("Saved. Find it in Practice > Saved questions."); } save(); draw(); break; }
+      case "saved": { const d = ST.saved.filter((id) => BYID[id]); if (d.length) startQuiz(shuffle(d), { title: "Saved questions" }); break; }
+      case "rev": CUR.rev = b.getAttribute("data-f"); draw(); break;
+      case "share": shareResult(); break;
       case "next": next(); break;
       case "doubt": { const id = CUR.items[CUR.i], k = ST.doubt.indexOf(id); if (k >= 0) ST.doubt.splice(k, 1); else ST.doubt.push(id); save(); draw(); break; }
       case "aiexplain": aiExplain(); break;
@@ -622,6 +647,7 @@
     const k = e.key.toLowerCase();
     if (CUR.mode === "mock") { if (k.length === 1 && "abcd".indexOf(k) >= 0) choose(k.charCodeAt(0) - 97); else if (k === "arrowright" && CUR.i < CUR.items.length - 1) { CUR.i++; CUR.round.cur = CUR.i; draw(); } else if (k === "arrowleft" && CUR.i > 0) { CUR.i--; CUR.round.cur = CUR.i; draw(); } return; }
     const a = ansOf(CUR.i), locked = a !== null && a !== undefined;
+    if (k === "arrowleft" && CUR.i > 0) { CUR.i--; draw(); return; }
     if (!locked && k.length === 1 && "abcd".indexOf(k) >= 0) choose(k.charCodeAt(0) - 97);
     else if (!locked && k === "s") choose(-1);
     else if (locked && (k === "enter" || k === "n" || k === "arrowright")) next();
@@ -632,5 +658,6 @@
   /* ---------- boot ---------- */
   if (!D || !D.bank) { root.innerHTML = '<p class="empty"><b>The questions file was not found</b>Upload data/questions.js again.</p>'; return; }
   initState(); draw();
+  const sk = document.getElementById("skiplink"); if (sk) sk.addEventListener("click", () => { root.setAttribute("tabindex", "-1"); root.focus(); });
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
