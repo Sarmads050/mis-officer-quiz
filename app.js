@@ -1,4 +1,4 @@
-/* MIS Officer Practice Test - app logic (v3).
+/* MIS Officer Practice Test - app logic (v4, simple English).
    Data: data/questions.js (window.MIS_QUESTIONS). Progress: localStorage "mis.state". AI key: localStorage "mis.ai" (never in backups).
    Modes: learn (instant feedback), mock (timed exam, 90 min), revision (spaced repetition), AI tutor / generator / coach. */
 (function () {
@@ -9,7 +9,7 @@
   const FULL = [["ana", 28], ["passage", 20], ["math", 18], ["eng", 14], ["iq", 10], ["excel", 10]];
   const QUICK = [["ana", 6], ["passage", 10], ["math", 5], ["eng", 3], ["iq", 3], ["excel", 3]];
   const L = "ABCDEFGH";
-  const HINTG = { Synonyms: "Aisa lafz chuno jo matlab mein sab se qareeb ho.", Antonyms: "Aisa lafz chuno jo ulta matlab rakhta ho.", Analogies: "Aisa option chuno jis mein wahi rishta ho." };
+  const HINTG = { Synonyms: "Pick the word that means the same.", Antonyms: "Pick the word that means the opposite.", Analogies: "Pick the pair with the same relationship." };
   const ICON = {
     home: '<svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>',
     practice: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6"/></svg>',
@@ -40,38 +40,39 @@
   const save = () => { try { localStorage.setItem("mis.state", JSON.stringify(ST)); } catch (e) {} };
   const saveAI = () => { try { localStorage.setItem("mis.ai", JSON.stringify(AI)); } catch (e) {} };
   const fmt = (s) => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
   function toast(msg) {
     let t = document.getElementById("toast");
     if (!t) { t = document.createElement("div"); t.id = "toast"; t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
-    t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 2800);
+    t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3000);
   }
 
   /* ---------- topics and easy methods (pen and paper, no calculator) ---------- */
   const TIPS = [
-    ["Series", /next number|series|sequence|wrong term/i, /\d\s*,\s*\d/, "Series: pehle numbers ke beech ka FARQ likho (+ ya -). Barabar na ho to farq ka farq dekho, ya guna/bhag (x2, /2), squares (4, 9, 16, 25), cubes (8, 27, 64, 125), prime numbers (2, 3, 5, 7, 11, 13)."],
-    ["Percentage", /%|percent/i, null, "Percent: 10% = ek zero hata do. 5% = 10% ka adha. 20% = 10% ka double. 25% = chauthai. Barhat ya kami % = (farq / PURANA number) x 100."],
-    ["Average", /average|mean/i, null, "Average: total = average x tadaad. Barabar gap wale numbers ka average beech mein hota hai. Ek number badle to total ka farq dekho, phir naye total ko divide karo."],
-    ["Ratio", /ratio|proportion|:\s*\d+\s*::/i, null, "Ratio: hisse jama karo, kul ko us se divide karo, phir chahiye hissa se multiply. Proportion mein cross-multiply (a:b = c:d to a x d = b x c)."],
-    ["Profit/Loss", /profit|loss|cost price|selling price|discount|marked/i, null, "Profit ya loss %: (profit ya loss / KHARID ki qeemat) x 100. Discount % marked price par lagta hai."],
-    ["Speed", /km\/h|speed|train|distance/i, null, "Speed: distance = speed x time. km/h se m/s: x 5/18. Do cheezein ulti taraf = speeds jama, ek hi taraf = farq."],
-    ["Kaam (Work)", /workers|days to|complete a job|can finish|can do a/i, null, "Kaam: poora kaam = workers x days. Naye workers se divide karo. Alag alag din hon to dino ka LCM lo, har banda roz kitna karta hai, jama karo."],
-    ["Interest", /simple interest|interest/i, null, "Simple interest: 1% nikalo, phir rate aur saal se multiply. SI = P x R x T / 100."],
-    ["Umar (Age)", /years old|\bage\b|ages/i, null, "Umar ke sawal: ek insaan ki umar x maano, doosre ki x ke zariye likho, phir equation hal karo. Options daal kar bhi check kar sakte ho."],
-    ["Coding", /code|coded|written as/i, null, "Coding: lafz aur code ke har letter ka muqabla karo (kitne aage ya peeche gaye). Wahi qaida naye lafz par lagao. A=1, B=2 ... Z=26 likh lo."],
-    ["Rishte", /brother|sister|mother|father|uncle|aunt|nephew|niece|cousin|\bson\b|daughter|grand/i, null, "Rishte: jumla chhota karo ('meri ammi = aap ki behn'). Phir poochho: mere maa ya baap ka bhai ya behn kaun? Maa ka bhai = mamun, maa ki behn = khala, baap ka bhai = chacha, baap ki behn = phuppo."],
-    ["Direction", /north|south|east|west|turns|walks|direction/i, null, "Direction: kagaz par plus (+) banao: upar North, neeche South, daayen East, baayen West. Har chaal ko tir se likho. Left turn = ulti ghadi ki taraf 90 degrees."],
-    ["Syllogism", /all .* are|some .* are|no .* is|no .* are|conclusion|statements?:/i, null, "Syllogism: dabbe (circles) banao. 'All A are B' = A ka dabba B ke andar. 'Some' = kuch hissa mila hua. 'All' ko ulta mat karo. Wohi conclusion lo jo statements se PAKKA nikle."],
-    ["Position", /from the (top|bottom|left|right)|rank|position|row of|stand in a line/i, null, "Position: doosri taraf se position = kul + 1 - position. Do taraf se position di ho to kul = upar wali + neeche wali - 1."],
-    ["Din/Calendar", /what day|day of the week|monday|tuesday|wednesday|thursday|friday|saturday|sunday/i, null, "Din: 7 ke multiple hata do (7 din = ek hafta). Jo bachay wo din aage barho."],
-    ["Clock", /clock|hands of|o'clock/i, null, "Clock: ghante ka farq x 30 degrees. 3:00 = 90, 6:00 = 180. Minute wale waqt mein har minute ke 6 degrees, aur ghante ki sui 0.5 degree chalti hai."],
-    ["Odd one out", /odd one|different from|does not belong|odd man/i, null, "Odd one out: numbers mein even/odd, prime, square, cube, multiple check karo. Lafzon mein category dekho (fruit, parinda, device). Jo 3 par lage aur 1 par na lage wohi jawab."],
-    ["Analogy", /analogy|::/i, null, "Analogy: pehli jodi ka rishta ek jumle mein likho ('X se Y kiya jata hai'), phir wahi jumla har option mein lagao."],
-    ["Vocabulary", /synonym|closest in meaning|antonym|opposite in meaning|opposite/i, null, "Lafz ka matlab: lafz ko jumle mein option se badal kar dekho. Mizaaj (achha, bura, shiddat) milao. Shakal ke dhoke se bacho."],
-    ["Excel", /excel|formula|worksheet|vlookup|pivot|sum\(|=\s*[a-z]+\(/i, null, "Excel: formula = se shuru. A1:A5 = A1 se A5 tak. SUM jama, AVERAGE average, MAX/MIN bada/chhota, COUNT sirf numbers, COUNTA khali ke ilawa sab, IF(shart, sahi, ghalat). $ taala hai (absolute)."],
-    ["Grammar", /since|preposition|_{2,}|blank/i, null, "Grammar: blank ke aas paas dekho. since = waqt ka nuqta, for = muddat. Neither/Each/Every ke baad singular verb. did not ke baad pehla form. Option ko jumle mein daal kar parho."],
-    ["Passage", /passage|according to|author|writer/i, null, "Passage: pehle sawal parho, phir passage mein keyword dhoondo aur usi jumle ko dobara parho. 'NOT' wale sawal mein har option ko passage se milao."]
+    ["Series", /next number|series|sequence|wrong term/i, /\d\s*,\s*\d/, "First find the DIFFERENCE between the numbers (+ or -). If it is not equal, look at the difference of the differences, or try multiply/divide (x2, /2), squares (4, 9, 16, 25), cubes (8, 27, 64, 125) and primes (2, 3, 5, 7, 11, 13)."],
+    ["Percentage", /%|percent/i, null, "10% = remove one zero. 5% = half of 10%. 20% = double 10%. 25% = one quarter. Increase or decrease % = (change / OLD number) x 100."],
+    ["Average", /average|mean/i, null, "Total = average x count. If the numbers have equal gaps, the average is the middle one. If one number changes, find the change in the total, then divide again."],
+    ["Ratio", /ratio|proportion|:\s*\d+\s*::/i, null, "Add the parts, divide the total by that sum, then multiply by the part you need. For proportion, cross-multiply (a:b = c:d means a x d = b x c)."],
+    ["Profit/Loss", /profit|loss|cost price|selling price|discount|marked/i, null, "Profit or loss % = (profit or loss / COST price) x 100. Always divide by the cost price. Discount % is taken on the marked price."],
+    ["Speed", /km\/h|speed|train|distance/i, null, "Distance = speed x time. To change km/h to m/s, multiply by 5/18. Moving in opposite directions: add the speeds. Same direction: subtract them."],
+    ["Work", /workers|days to|complete a job|can finish|can do a/i, null, "Total work = workers x days. For a new number of workers, divide the total work by it. For different workers, take the LCM of the days as the total work, add what each does in one day, then divide."],
+    ["Interest", /simple interest|interest/i, null, "Find 1% first, then multiply by the rate and the years. Simple interest = P x R x T / 100."],
+    ["Age", /years old|\bage\b|ages/i, null, "Call one age x, write the other age using x, then solve the equation. You can also test the options."],
+    ["Coding", /code|coded|written as/i, null, "Compare each letter of the word with its code (how many steps forward or back). Use the same rule on the new word. Write A=1, B=2 ... Z=26 to help."],
+    ["Relations", /brother|sister|mother|father|uncle|aunt|nephew|niece|cousin|\bson\b|daughter|grand/i, null, "Make the sentence short ('my mother = your sister'). Then ask: who is my parent's brother or sister? Mother's brother = maternal uncle, mother's sister = maternal aunt, father's brother = paternal uncle, father's sister = paternal aunt."],
+    ["Direction", /north|south|east|west|turns|walks|direction/i, null, "Draw a plus (+): North up, South down, East right, West left. Draw each move as an arrow. A left turn is 90 degrees anticlockwise."],
+    ["Syllogism", /all .* are|some .* are|no .* is|no .* are|conclusion|statements?:/i, null, "Draw circles. 'All A are B' = circle A inside circle B. 'Some' = circles that partly overlap. Never reverse 'All'. Pick only the conclusion that is SURE."],
+    ["Position", /from the (top|bottom|left|right)|rank|position|row of|stand in a line/i, null, "Position from the other side = total + 1 - position. If both positions are given, total = top position + bottom position - 1."],
+    ["Days/Calendar", /what day|day of the week|monday|tuesday|wednesday|thursday|friday|saturday|sunday/i, null, "Remove multiples of 7 (7 days = one week). Move ahead by the days that are left."],
+    ["Clock", /clock|hands of|o'clock/i, null, "Difference in hours x 30 degrees. 3:00 = 90, 6:00 = 180. With minutes, each minute is 6 degrees and the hour hand moves 0.5 degree a minute."],
+    ["Odd one out", /odd one|different from|does not belong|odd man/i, null, "For numbers, check even/odd, prime, square, cube and multiples. For words, find the group (fruit, bird, device). The rule that fits 3 items but not 1 gives the answer."],
+    ["Analogy", /analogy|::/i, null, "Write the first pair's relationship in one sentence ('X is used to do Y'). Then try the same sentence on every option."],
+    ["Vocabulary", /synonym|closest in meaning|antonym|opposite in meaning|opposite/i, null, "Put each option in the sentence in place of the word. Match the feeling (good, bad, strong). Do not be fooled by words that only look alike."],
+    ["Excel", /excel|formula|worksheet|vlookup|pivot|sum\(|=\s*[a-z]+\(/i, null, "A formula starts with =. A1:A5 means A1 to A5. SUM adds, AVERAGE averages, MAX/MIN give the biggest/smallest, COUNT counts numbers only, COUNTA counts all non-empty cells, IF(test, yes, no). A $ sign locks a cell (absolute)."],
+    ["Grammar", /since|preposition|_{2,}|blank/i, null, "Look at the words around the blank. since = a point in time, for = a period. After Neither/Each/Every use a singular verb. After 'did not' use the first form. Read the sentence with each option."],
+    ["Passage", /passage|according to|author|writer/i, null, "Read the question first. Then find the keyword in the passage and re-read that sentence. For 'NOT' questions, check each option against the passage."]
   ];
-  const DEFAULT_TIP = "Hisaab ho to chhote numbers pen se likho. Ya 4 options mein se darmiyane wale ko daal kar check karo. Jawab pakka na ho to jo options pakke ghalat hain unhein pehle kaat do.";
+  const DEFAULT_TIP = "For maths, write small numbers on paper, or test the middle options. If you are not sure, first remove the options that are clearly wrong.";
   function tipIdx(q) {
     if (q._ti !== undefined) return q._ti;
     const txt = q.q + " " + q.o.join(" ");
@@ -80,7 +81,7 @@
     return q._ti;
   }
   const tipFor = (q) => { const i = tipIdx(q); return i >= 0 ? TIPS[i][3] : DEFAULT_TIP; };
-  const topicOf = (q) => { const i = tipIdx(q); return i >= 0 ? TIPS[i][0] : "Aam sawal"; };
+  const noteLabel = (q) => (q.s && /^AI/.test(q.s) ? "AI solution" : q.s && /^Model Paper/.test(q.s) ? "Working" : "Website note");
 
   /* ---------- data and state ---------- */
   function indexAll() {
@@ -106,6 +107,7 @@
     AI = lsGet("mis.ai", null) || { provider: "gemini", key: "", model: "" };
     indexAll();
     if (!ST.srsSeeded) { wrongIds().forEach((id) => { ST.srs[id] = { box: 0, due: today() }; }); ST.srsSeeded = 1; save(); }
+    if (!ST.chatImported && !ST.rounds.length && window.MIS_CHAT_PROGRESS) { importChat(true); }
     applySettings();
   }
   function applySettings() {
@@ -185,25 +187,26 @@
     return FULL.map(([k]) => {
       const p = t.per[k]; if (!p) return "";
       const n = p.c + p.w + p.s, pct = Math.round(p.c / n * 100), tm = ST.time[k] && ST.time[k].n ? Math.round(ST.time[k].ms / ST.time[k].n / 1000) + "s" : "";
-      return '<button class="mrow" data-a="prac" data-sec="' + k + '"><b>' + SEC[k] + '</b><span class="pct">' + pct + '% <span class="muted small">(' + p.c + "/" + n + (tm ? ", " + tm + " ausat" : "") + ")</span></span>" + barOf(p) + "</button>";
+      return '<button class="mrow" data-a="prac" data-sec="' + k + '"><b>' + SEC[k] + '</b><span class="pct">' + pct + '% <span class="muted small">(' + p.c + "/" + n + (tm ? ", avg " + tm : "") + ")</span></span>" + barOf(p) + "</button>";
     }).join("");
   }
   function weakText(t) {
     const rows = FULL.map(([k]) => { const p = t.per[k]; return p ? { k, n: p.c + p.w + p.s, pct: p.c / (p.c + p.w + p.s) } : null; }).filter((r) => r && r.n >= 5).sort((a, b) => a.pct - b.pct);
     if (!rows.length) return "";
     const w = rows[0], b = rows[rows.length - 1];
-    return w.pct < 0.7 ? "Sab se kamzor: <b>" + SEC[w.k] + "</b> (" + Math.round(w.pct * 100) + "%). Is ki practice karein." + (b.k !== w.k ? " Sab se mazboot: " + SEC_SHORT[b.k] + " (" + Math.round(b.pct * 100) + "%)." : "") : "Sab sections achhe hain. Sab se mazboot: <b>" + SEC[b.k] + "</b>.";
+    return w.pct < 0.7 ? "Weakest: <b>" + SEC[w.k] + "</b> (" + Math.round(w.pct * 100) + "%). Practise it more." + (b.k !== w.k ? " Strongest: " + SEC_SHORT[b.k] + " (" + Math.round(b.pct * 100) + "%)." : "") : "All sections look good. Strongest: <b>" + SEC[b.k] + "</b>.";
   }
-  const tabs = [["home", "Home", ICON.home], ["practice", "Practice", ICON.practice], ["stats", "Result", ICON.stats], ["more", "Aur", ICON.more]];
+  const tabs = [["home", "Home", ICON.home], ["practice", "Practice", ICON.practice], ["stats", "Result", ICON.stats], ["more", "More", ICON.more]];
   const renderTabs = (active) => { tabbar.innerHTML = tabs.map((t) => '<button class="tab" data-go="' + t[0] + '"' + (t[0] === active ? ' aria-current="page"' : "") + ">" + t[2] + "<span>" + t[1] + "</span></button>").join(""); };
-  const appbar = (title, sub) => '<div class="appbar"><div class="logo"><i>MIS</i><div>' + esc(title) + (sub ? "<small>" + esc(sub) + "</small>" : "") + '</div></div><button class="iconbtn" data-a="theme" aria-label="Theme badlo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div>';
+  const appbar = (title, sub) => '<div class="appbar"><div class="logo"><i>MIS</i><div>' + esc(title) + (sub ? "<small>" + esc(sub) + "</small>" : "") + '</div></div><button class="iconbtn" data-a="theme" aria-label="Change theme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div>';
   const aiReady = () => !!(AI && AI.key);
-  const noKey = () => '<div class="tip"><h4>AI chalu nahi</h4><p>AI se samjhne ke liye pehle apni free key daalni hai. <button class="linkbtn" data-go="more" style="display:inline">Aur tab mein jao</button></p></div>';
+  const noKey = () => '<div class="tip"><h4>AI is off</h4><p>To use AI, first add your free key. <button class="linkbtn" data-go="more" style="display:inline">Go to the More tab</button></p></div>';
   const md = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-*] /gm, "• ").replace(/\n/g, "<br>");
+  const sparkIc = ICON.spark.replace("<svg", '<svg class="ic"');
 
   /* ---------- AI ---------- */
   const AI_DEFAULT = { gemini: "gemini-2.5-flash", groq: "llama-3.3-70b-versatile", openrouter: "meta-llama/llama-3.3-70b-instruct:free" };
-  const SYS_TUTOR = "Tum NTS (Pakistan) ke MIS Officer test ke mehrbaan teacher ho. Student beginner hai. Jawab bohat aasan Roman Urdu mein do (zaroorat par English lafz). Test mein calculator nahi hota, is liye sirf pen aur page ka sab se aasan tareeka do, chhote numbered qadamon mein: pehle sahi jawab ki wajah, phir shortcut trick, phir ek chhoti yaad rakhne wali baat. 120 lafz se kam. Agar diya hua sahi jawab tumhe ghalat lagta hai to saaf likho aur apna hisaab dikhao.";
+  const SYS_TUTOR = "You are a kind teacher for the NTS MIS Officer test in Pakistan. The student is a beginner. Reply in very simple English: short sentences and easy words. There is no calculator in the test, so give the easiest pen-and-paper method in short numbered steps: first why the correct answer is right, then a shortcut trick, then one short thing to remember. Use fewer than 120 words. If the given correct answer looks wrong to you, say so clearly and show your working.";
   async function callAI(system, messages, maxTokens) {
     if (!AI || !AI.key) throw new Error("nokey");
     const model = AI.model || AI_DEFAULT[AI.provider], mt = maxTokens || 1100;
@@ -225,40 +228,41 @@
     return out.trim();
   }
   function aiError(e) {
-    if (e.message === "nokey") return "Pehle Aur tab mein AI ki key daalein.";
-    if (e.message === "net") return "Internet ya AI service tak nahi pahunch saka. Dobara koshish karein.";
-    if (e.message === "empty") return "AI ne khali jawab diya. Dobara koshish karein.";
-    if (e.status === 401 || e.status === 403 || e.status === 400) return "Key ya model sahi nahi lagta (code " + e.status + "). Aur tab mein check karein.";
-    if (e.status === 429) return "AI ki muft limit abhi poori ho gayi. Thori der baad try karein.";
-    return "AI se jawab nahi aaya (code " + (e.status || "?") + ").";
+    if (e.message === "nokey") return "First add your AI key in the More tab.";
+    if (e.message === "net") return "Could not reach the AI service. Check your internet and try again.";
+    if (e.message === "empty") return "The AI sent an empty answer. Please try again.";
+    if (e.status === 401 || e.status === 403 || e.status === 400) return "The key or model does not look right (code " + e.status + "). Check the More tab.";
+    if (e.status === 429) return "The free AI limit is used up for now. Try again later.";
+    return "The AI did not answer (code " + (e.status || "?") + ").";
   }
   function qText(q, a) {
-    return "Sawal: " + q.q + "\n" + q.o.map((o, i) => L[i] + ") " + o).join("\n") + "\nWebsite ke mutabiq sahi jawab: " + L[q.a] + ") " + q.o[q.a] + (a === undefined || a === null ? "" : a === -1 ? "\nMain ne skip kiya." : a === q.a ? "\nMera jawab sahi tha." : "\nMera jawab: " + L[a] + ") " + q.o[a] + " (ghalat).") + (q.p ? "\nPassage: " + q.p.text : "");
+    return "Question: " + q.q + "\n" + q.o.map((o, i) => L[i] + ") " + o).join("\n") + "\nCorrect answer (from the website): " + L[q.a] + ") " + q.o[q.a] + (a === undefined || a === null ? "" : a === -1 ? "\nI skipped this question." : a === q.a ? "\nMy answer was correct." : "\nMy answer: " + L[a] + ") " + q.o[a] + " (wrong).") + (q.p ? "\nPassage: " + q.p.text : "");
   }
   function aiBoxHtml(id) {
     const hist = (CUR.aiHist && CUR.aiHist[id]) || [];
     let x = hist.map((m, i) => (i === 0 ? "" : '<div class="bubble ' + (m.role === "user" ? "me" : "ai") + '">' + md(m.content) + "</div>")).join("");
-    if (CUR.aiBusy === id) x += '<div class="bubble ai">AI soch raha hai...</div>';
+    if (CUR.aiBusy === id) x += '<div class="bubble ai">AI is thinking...</div>';
     if (CUR.aiErr && CUR.aiErr.id === id) x += '<div class="bubble err">' + esc(CUR.aiErr.msg) + "</div>";
-    if (hist.length && CUR.aiBusy !== id) x += '<div class="askrow"><input id="aiq" type="text" placeholder="Aur poochho (jaise: dobara aasan karo)" aria-label="AI se sawal"><button class="btn" data-a="aiask">Poochho</button></div>';
+    if (hist.length && CUR.aiBusy !== id) x += '<div class="askrow"><input id="aiq" type="text" placeholder="Ask more (for example: make it easier)" aria-label="Ask the AI"><button class="btn" data-a="aiask">Ask</button></div>';
     return x;
   }
   function paintAI() { const id = CUR && CUR.items[CUR.i], b = document.getElementById("aibox"); if (b && id) b.innerHTML = aiBoxHtml(id); }
   async function aiTurn(userMsg) {
-    const id = CUR.items[CUR.i], q = BYID[id];
+    const id = CUR.items[CUR.i];
     CUR.aiHist = CUR.aiHist || {}; const hist = CUR.aiHist[id] = CUR.aiHist[id] || [];
     hist.push({ role: "user", content: userMsg }); CUR.aiBusy = id; CUR.aiErr = null; paintAI();
     try { hist.push({ role: "assistant", content: await callAI(SYS_TUTOR, hist.map((m) => ({ role: m.role, content: m.content }))) }); }
     catch (e) { CUR.aiErr = { id, msg: aiError(e) }; if (hist.length === 1) hist.pop(); }
     CUR.aiBusy = null; paintAI();
   }
-  const aiExplain = () => { const id = CUR.items[CUR.i], q = BYID[id]; if (!aiReady()) { document.getElementById("aibox").innerHTML = noKey(); return; } aiTurn(qText(q, CUR.round && CUR.mode !== "mock" ? CUR.round.ans[CUR.i] : ansOf(CUR.i)) + "\nMujhe is sawal ko aasan tareeke se samjhao."); };
+  const aiExplain = () => { const id = CUR.items[CUR.i], q = BYID[id]; if (!aiReady()) { document.getElementById("aibox").innerHTML = noKey(); return; } aiTurn(qText(q, ansOf(CUR.i)) + "\nPlease explain this question in the easiest way."); };
   function aiAsk() { const el = document.getElementById("aiq"); const v = el && el.value.trim(); if (v) aiTurn(v); }
 
   async function aiGenerate(sec, n, topic) {
-    if (busy) return; busy = true; draw();
-    const sys = "Tum NTS Pakistan ke MIS Officer test ke sawal banane wale expert ho. Sirf valid JSON array do, koi aur lafz nahi.";
-    const msg = n + " naye MCQ banao. Section: " + SEC[sec] + (topic ? ", topic: " + topic : "") + ". English mein, asaan se darmiyane mushkil, har ek ke 4 options aur sirf ek sahi. Calculator ke bina pen se hal hone chahiye. Pehle har sawal khud hal karke jawab confirm karo. Format: [{\"q\":\"...\",\"o\":[\"..\",\"..\",\"..\",\"..\"],\"a\":0,\"x\":\"chhota hal Roman Urdu mein\"}]. 'a' sahi option ka index (0 se 3) hai.";
+    if (busy) return; if (!aiReady()) { toast("First add your AI key in the More tab."); return; }
+    busy = true; draw();
+    const sys = "You write practice questions for the NTS MIS Officer test in Pakistan. Reply with a valid JSON array only, with no other words.";
+    const msg = "Write " + n + " new multiple-choice questions. Section: " + SEC[sec] + (topic ? ", topic: " + topic : "") + ". Use simple English, easy to medium level. Each question has 4 options and only one correct option. It must be solvable with pen and paper, no calculator. Solve each question yourself first to confirm the answer. Format: [{\"q\":\"...\",\"o\":[\"..\",\"..\",\"..\",\"..\"],\"a\":0,\"x\":\"short solution in simple English\"}]. 'a' is the index (0 to 3) of the correct option.";
     try {
       const txt = await callAI(sys, [{ role: "user", content: msg }], 2500);
       const m = txt.match(/\[[\s\S]*\]/); if (!m) throw new Error("empty");
@@ -266,49 +270,49 @@
       if (!arr.length) throw new Error("empty");
       ST.custom[sec] = ST.custom[sec] || [];
       const ids = [];
-      arr.forEach((q) => { const o = { q: q.q.trim(), o: q.o.map(String), a: q.a, x: String(q.x || ""), s: "AI ne banaya (jawab check kar lein)" }; ST.custom[sec].push(o); o.sec = sec; o.id = h("ai|" + sec + "|" + o.q + "|" + o.o.join("/")); BYID[o.id] = o; ids.push(o.id); });
-      save(); busy = false; startQuiz(ids, { title: "AI ke sawal: " + SEC_SHORT[sec] });
-    } catch (e) { busy = false; draw(); toast(e instanceof SyntaxError ? "AI ka jawab samajh nahi aaya. Dobara try karein." : aiError(e)); }
+      arr.forEach((q) => { const o = { q: q.q.trim(), o: q.o.map(String), a: q.a, x: String(q.x || ""), s: "AI made this (please check the answer)" }; ST.custom[sec].push(o); o.sec = sec; o.id = h("ai|" + sec + "|" + o.q + "|" + o.o.join("/")); BYID[o.id] = o; ids.push(o.id); });
+      save(); busy = false; startQuiz(ids, { title: "AI questions: " + SEC_SHORT[sec] });
+    } catch (e) { busy = false; draw(); toast(e instanceof SyntaxError ? "Could not read the AI answer. Please try again." : aiError(e)); }
   }
   async function aiCoach() {
-    if (busy) return; if (!aiReady()) { toast("Pehle Aur tab mein AI ki key daalein"); return; }
+    if (busy) return; if (!aiReady()) { toast("First add your AI key in the More tab."); return; }
     busy = true; draw();
     const t = tally(ST.rounds), ts = topicStats().slice(0, 5);
-    const stat = { dinBaaqi: daysLeft(), rozanaGoal: goal(), kulSawal: t.n, sahiPercent: t.n ? Math.round(t.c / t.n * 100) : 0, sections: mastery().filter((m) => m.n).map((m) => SEC_SHORT[m.k] + " " + m.pct + "% (" + m.n + " sawal)"), kamzorTopics: ts.map((o) => o.name + " " + o.pct + "%"), revisionBaaqi: dueIds().length, ausatSecond: Object.keys(ST.time).map((k) => SEC_SHORT[k] + " " + Math.round(ST.time[k].ms / ST.time[k].n / 1000) + "s") };
-    const sys = "Tum NTS MIS Officer test ke mehrbaan coach ho. Bohat aasan Roman Urdu mein, chhote bullet points. Test 5 December 2026 ko hai (pen aur page, calculator nahi). Sirf diye hue numbers par bharosa karo.";
-    try { ST.coach = { date: today(), text: await callAI(sys, [{ role: "user", content: "Mere numbers: " + JSON.stringify(stat) + "\nAaj ka 5 qadam ka plan do, phir baaqi dino ka chhota plan, aur ek hauslay ki baat. 200 lafz se kam." }], 900) }; save(); }
+    const stat = { daysLeft: daysLeft(), dailyGoal: goal(), totalQuestions: t.n, correctPercent: t.n ? Math.round(t.c / t.n * 100) : 0, sections: mastery().filter((m) => m.n).map((m) => SEC_SHORT[m.k] + " " + m.pct + "% (" + m.n + " questions)"), weakTopics: ts.map((o) => o.name + " " + o.pct + "%"), revisionDue: dueIds().length, avgSeconds: Object.keys(ST.time).map((k) => SEC_SHORT[k] + " " + Math.round(ST.time[k].ms / ST.time[k].n / 1000) + "s") };
+    const sys = "You are a kind coach for the NTS MIS Officer test. Use very simple English and short bullet points. The test is on 5 December 2026 (pen and paper, no calculator). Trust only the numbers given.";
+    try { ST.coach = { date: today(), text: await callAI(sys, [{ role: "user", content: "My numbers: " + JSON.stringify(stat) + "\nGive a 5-step plan for today, then a short plan for the remaining days, and one encouraging line. Use fewer than 200 words." }], 900) }; save(); }
     catch (e) { toast(aiError(e)); }
     busy = false; draw();
   }
 
   /* ---------- views ---------- */
   function viewHome() {
-    const cr = currentRound(), t = tally(ST.rounds), dl = daysLeft(), due = dueIds().length, today_n = ST.log[today()] || 0, g = goal();
+    const cr = currentRound(), t = tally(ST.rounds), dl = daysLeft(), due = dueIds().length, todayN = ST.log[today()] || 0, g = goal();
     const pct = cr ? Math.round((cr.mock ? cr.ans.filter((a) => a !== null).length : cr.idx) / cr.items.length * 100) : 0;
-    let x = appbar("MIS Officer Test", "NTS tayyari, 5 December 2026") + '<div class="stack">';
-    x += '<section class="hero"><div class="days"><b>' + dl + "</b><span>din baaqi</span></div>";
-    x += cr ? "<p>" + (cr.mock ? "Mock test jaari: " + cr.ans.filter((a) => a !== null).length + " / " + cr.items.length + " jawab" : "Round " + cr.n + (cr.kind === "quick" ? " (chhota)" : "") + ": " + cr.idx + " / " + cr.items.length + " sawal ho chuke") + "</p>" : "<p>Aaj ka round shuru karein. Har sawal ke baad foran jawab aur aasan tareeka milta hai.</p>";
+    let x = appbar("MIS Officer Test", "NTS practice, test on 5 December 2026") + '<div class="stack">';
+    x += '<section class="hero"><div class="days"><b>' + dl + "</b><span>" + (dl === 1 ? "day left" : "days left") + "</span></div>";
+    x += cr ? "<p>" + (cr.mock ? "Mock test in progress: " + cr.ans.filter((a) => a !== null).length + " / " + cr.items.length + " answered" : "Round " + cr.n + (cr.kind === "quick" ? " (quick)" : "") + ": " + cr.idx + " / " + cr.items.length + " questions done") + "</p>" : "<p>Start today's round. After each question you see the answer and an easy way to solve it.</p>";
     x += '<div class="meter"><span style="width:' + pct + '%"></span></div><div class="row">';
-    if (cr) x += '<button class="btn" data-a="resume">' + ICON.play + (cr.mock ? "Mock jaari rakho" : "Jaari rakho (Q" + (cr.idx + 1) + ")") + "</button>";
-    else x += '<button class="btn" data-a="newround" data-kind="full">' + ICON.play + 'Naya round (100)</button><button class="btn alt" data-a="newround" data-kind="quick">Chhota (30)</button>';
+    if (cr) x += '<button class="btn" data-a="resume">' + ICON.play + (cr.mock ? "Continue mock test" : "Continue (Q" + (cr.idx + 1) + ")") + "</button>";
+    else x += '<button class="btn" data-a="newround" data-kind="full">' + ICON.play + 'New round (100)</button><button class="btn alt" data-a="newround" data-kind="quick">Quick (30)</button>';
     x += "</div></section>";
-    if (!ST.rounds.length) x += '<section class="card welcome"><h3>Pehli baar? 3 qadam</h3><ol class="steps" style="margin-top:8px"><li>Upar <b>Naya round</b> dabayein.</li><li>Jawab <b>A, B, C ya D</b> dabayein. Foran ✅ ya ❌ dikhega.</li><li>Neeche <b>Agla sawal</b> dabayein. Poore hone par result milega.</li></ol><p class="small muted" style="margin-top:8px">Chat ka purana hisaab chahiye to <b>Aur</b> tab mein "Chat wala progress daalo" dabayein.</p></section>';
-    x += '<section class="card"><div class="row" style="justify-content:space-between"><b>Aaj ka goal</b><span class="muted small">' + Math.min(today_n, 999) + " / " + g + " sawal</span></div><div class=\"goalbar\"><i style=\"width:" + Math.min(100, today_n / g * 100) + '%"></i></div><p class="small muted" style="margin-top:6px">' + (today_n >= g ? "Goal poora! Shabash." : "Aur " + (g - today_n) + " sawal karein, goal poora ho jayega.") + "</p></section>";
-    x += '<div class="stats3"><div class="card stat"><b>' + (t.n ? Math.round(t.c / t.n * 100) : 0) + '%</b><span>sahi jawab</span></div><div class="card stat"><b>' + t.n + '</b><span>sawal kiye</span></div><div class="card stat"><b>' + streak() + '</b><span>din ka silsila</span></div></div>';
-    x += '<div class="grid2"><section class="card"><h3 style="font-size:1.02rem">Mock test (90 minute)</h3><p class="small muted" style="margin:4px 0 12px">Asal test jaisa: 100 sawal, timer, jawab aakhir mein.</p><button class="btn soft block" data-a="mock"' + (cr ? " disabled" : "") + ">Mock shuru karo</button></section>";
-    x += '<section class="card"><h3 style="font-size:1.02rem">Aaj ka revision</h3><p class="small muted" style="margin:4px 0 12px">Ghalat sawal sahi waqt par dobara (1, 3, 7, 14 din baad).</p><button class="btn soft block" data-a="revise"' + (due ? "" : " disabled") + ">" + (due ? due + " sawal karo" : "Aaj kuch baaqi nahi") + "</button></section></div>";
+    if (!ST.rounds.length) x += '<section class="card welcome"><h3>First time here? 3 steps</h3><ol class="steps" style="margin-top:8px"><li>Tap <b>New round</b> above.</li><li>Tap <b>A, B, C or D</b>. You see ✅ or ❌ at once.</li><li>Tap <b>Next question</b>. You get your result when the round ends.</li></ol></section>';
+    x += '<section class="card"><div class="row" style="justify-content:space-between"><b>Today\'s goal</b><span class="muted small">' + Math.min(todayN, 999) + " / " + g + " questions</span></div><div class=\"goalbar\"><i style=\"width:" + Math.min(100, todayN / g * 100) + '%"></i></div><p class="small muted" style="margin-top:6px">' + (todayN >= g ? "Goal done! Well done." : "Do " + plural(g - todayN, "more question") + " to reach your goal.") + "</p></section>";
+    x += '<div class="stats3"><div class="card stat"><b>' + (t.n ? Math.round(t.c / t.n * 100) : 0) + '%</b><span>correct</span></div><div class="card stat"><b>' + t.n + '</b><span>questions done</span></div><div class="card stat"><b>' + streak() + '</b><span>day streak</span></div></div>';
+    x += '<div class="grid2"><section class="card"><h3 style="font-size:1.02rem">Mock test (90 minutes)</h3><p class="small muted" style="margin:4px 0 12px">Like the real test: 100 questions, a timer, and answers at the end.</p><button class="btn soft block" data-a="mock"' + (cr ? " disabled" : "") + ">Start mock test</button></section>";
+    x += '<section class="card"><h3 style="font-size:1.02rem">Today\'s revision</h3><p class="small muted" style="margin:4px 0 12px">Wrong questions come back at the right time (after 1, 3, 7 and 14 days).</p><button class="btn soft block" data-a="revise"' + (due ? "" : " disabled") + ">" + (due ? "Revise " + plural(Math.min(due, 15), "question") : "Nothing due today") + "</button></section></div>";
     const m = mastery().slice().sort((a, b) => (a.pct === null) - (b.pct === null) || a.pct - b.pct);
-    x += '<section class="card"><h3 style="font-size:1.05rem">Sections ka haal</h3><p class="small muted" style="margin:2px 0 4px">Kisi par dabayein, us ki practice shuru ho jayegi.</p>';
-    x += t.n ? m.map((r) => '<button class="mrow" data-a="prac" data-sec="' + r.k + '"><b>' + SEC[r.k] + (r.pct !== null && r.pct < 60 && r.n >= 5 ? ' <span class="pill bad">Kamzor</span>' : "") + '</b><span class="pct">' + (r.pct === null ? "-" : r.pct + "%") + "</span>" + (r.n ? barOf(r.p) : '<div class="bar"></div>') + "</button>").join("") : '<div class="empty"><b>Abhi koi hisaab nahi</b>Pehla round karein, phir yahan har section ka score aayega.</div>';
+    x += '<section class="card"><h3 style="font-size:1.05rem">Section scores</h3><p class="small muted" style="margin:2px 0 4px">Tap one to practise it.</p>';
+    x += t.n ? m.map((r) => '<button class="mrow" data-a="prac" data-sec="' + r.k + '"><b>' + SEC[r.k] + (r.pct !== null && r.pct < 60 && r.n >= 5 ? ' <span class="pill bad">Weak</span>' : "") + '</b><span class="pct">' + (r.pct === null ? "-" : r.pct + "%") + "</span>" + (r.n ? barOf(r.p) : '<div class="bar"></div>') + "</button>").join("") : '<div class="empty"><b>No scores yet</b>Do your first round and each section score will show here.</div>';
     x += "</section>";
     const ts = topicStats().filter((o) => o.pct < 65).slice(0, 4);
-    if (ts.length) x += '<section class="card"><h3 style="font-size:1.05rem">Kamzor topics</h3><p class="small muted" style="margin:2px 0 10px">In par dabayein, sirf isi topic ke sawal aayenge.</p><div class="row">' + ts.map((o) => '<button class="chip" data-a="topic" data-t="' + o.k + '">' + esc(o.name) + ' <span class="pill bad">' + o.pct + "%</span></button>").join("") + "</div></section>";
-    x += '<section class="card aicard"><div class="row" style="justify-content:space-between"><h3 style="font-size:1.05rem">' + ICON.spark.replace("<svg", '<svg class="ic"') + " AI Coach</h3>" + (ST.coach ? '<span class="small muted">' + esc(ST.coach.date) + "</span>" : "") + "</div>";
-    x += ST.coach ? '<div class="coach">' + md(ST.coach.text) + "</div>" : '<p class="small muted" style="margin-top:6px">Aap ke score dekh kar AI aaj ka plan banayega. Sirf numbers jate hain, naam ya zaati maloomat nahi.</p>';
-    x += '<button class="btn soft block" style="margin-top:12px" data-a="coach"' + (busy ? " disabled" : "") + ">" + (busy ? "AI soch raha hai..." : ST.coach ? "Naya plan lo" : "AI se plan lo") + "</button>" + (aiReady() ? "" : '<p class="small muted" style="margin-top:8px">Pehle <button class="linkbtn" data-go="more" style="display:inline">Aur tab</button> mein free key daalein.</p>') + "</section>";
+    if (ts.length) x += '<section class="card"><h3 style="font-size:1.05rem">Weak topics</h3><p class="small muted" style="margin:2px 0 10px">Tap one to get only questions on that topic.</p><div class="row">' + ts.map((o) => '<button class="chip" data-a="topic" data-t="' + o.k + '">' + esc(o.name) + ' <span class="pill bad">' + o.pct + "%</span></button>").join("") + "</div></section>";
+    x += '<section class="card aicard"><div class="row" style="justify-content:space-between"><h3 style="font-size:1.05rem">' + sparkIc + " AI Coach</h3>" + (ST.coach ? '<span class="small muted">' + esc(ST.coach.date) + "</span>" : "") + "</div>";
+    x += ST.coach ? '<div class="coach">' + md(ST.coach.text) + "</div>" : '<p class="small muted" style="margin-top:6px">The AI reads your scores and makes a plan for today. Only numbers are sent, never your name or personal details.</p>';
+    x += '<button class="btn soft block" style="margin-top:12px" data-a="coach"' + (busy ? " disabled" : "") + ">" + (busy ? "AI is thinking..." : ST.coach ? "Get a new plan" : "Get my AI plan") + "</button>" + (aiReady() ? "" : '<p class="small muted" style="margin-top:8px">First add a free key in the <button class="linkbtn" data-go="more" style="display:inline">More tab</button>.</p>') + "</section>";
     if (ST.rounds.length) {
-      x += '<h2 class="h-sec">Rounds</h2><section class="card tablewrap"><table><thead><tr><th>Round</th><th>Jawab</th><th>Sahi</th></tr></thead><tbody>';
-      ST.rounds.slice().reverse().slice(0, 6).forEach((r) => { const tt = tally([r]); x += "<tr><td>" + r.n + (r.mock ? " (mock)" : r.kind === "quick" ? " (chhota)" : "") + "</td><td>" + tt.n + "/" + r.items.length + "</td><td>" + tt.c + "</td></tr>"; });
+      x += '<h2 class="h-sec">Rounds</h2><section class="card tablewrap"><table><thead><tr><th>Round</th><th>Answered</th><th>Correct</th></tr></thead><tbody>';
+      ST.rounds.slice().reverse().slice(0, 6).forEach((r) => { const tt = tally([r]); x += "<tr><td>" + r.n + (r.mock ? " (mock)" : r.kind === "quick" ? " (quick)" : "") + "</td><td>" + tt.n + "/" + r.items.length + "</td><td>" + tt.c + "</td></tr>"; });
       x += "</tbody></table></section>";
     }
     return x + "</div>";
@@ -316,67 +320,67 @@
 
   function viewPractice() {
     const s = ST.settings.psec || "ana", wn = wrongIds().length, dn = ST.doubt.filter((id) => BYID[id]).length, cn = (ST.custom[s] || []).length, ai = aiReady();
-    let x = appbar("Practice", "Round mein nahi ginti, bas seekhne ke liye") + '<div class="stack">';
-    x += '<section class="card"><h3 style="font-size:1.05rem">Section chunein</h3><div class="row" style="margin-top:12px">' + FULL.map(([k]) => '<button class="chip' + (k === s ? " on" : "") + '" data-a="psec" data-sec="' + k + '">' + SEC[k] + "</button>").join("") + '</div><p class="small muted" style="margin:12px 0">' + (s === "passage" ? "Ek poora passage (9 ya 10 sawal) aayega." : "Is section ke " + (D.bank[s].length + cn) + " sawal hain. 20 ek baar mein aayenge.") + '</p><button class="btn block" data-a="prac" data-sec="' + s + '">' + ICON.play + SEC[s] + " practice shuru karo</button></section>";
-    x += '<div class="grid2"><section class="card"><h3 style="font-size:1.02rem">Ghalat sawal</h3><p class="small muted" style="margin:4px 0 12px">Jo pehle ghalat hue.</p><button class="btn soft block" data-a="mist"' + (wn ? "" : " disabled") + ">" + wn + " sawal karo</button></section>";
-    x += '<section class="card"><h3 style="font-size:1.02rem">Shak wale sawal</h3><p class="small muted" style="margin:4px 0 12px">Jin ka jawab ghalat laga.</p><button class="btn soft block" data-a="doubts"' + (dn ? "" : " disabled") + ">" + dn + " sawal dekho</button></section></div>";
-    x += '<section class="card aicard"><h3 style="font-size:1.05rem">' + ICON.spark.replace("<svg", '<svg class="ic"') + " AI se naye sawal</h3><p class=\"small muted\" style=\"margin:4px 0 12px\">Upar chune hue section ke naye sawal AI banayega. AI ke sawal aur jawab ghalat ho sakte hain, shak par \"Shak hai\" dabayein.</p>";
-    x += s === "passage" ? '<p class="small muted">Passage ke liye AI sawal abhi nahi. Doosra section chunein.</p>' : '<div class="row"><input id="aitopic" type="text" placeholder="Topic (zaroori nahi), jaise percentage" aria-label="Topic" style="flex:1;min-width:160px"><div class="seg" role="group"><button data-a="aicount" data-n="5" aria-pressed="' + ((ST.settings.aicount || 5) == 5) + '">5</button><button data-a="aicount" data-n="10" aria-pressed="' + ((ST.settings.aicount || 5) == 10) + '">10</button></div></div><button class="btn block" style="margin-top:12px" data-a="aigen"' + (busy ? " disabled" : "") + ">" + (busy ? "AI sawal bana raha hai..." : "Sawal banao") + "</button>" + (ai ? "" : '<p class="small muted" style="margin-top:8px">Pehle <button class="linkbtn" data-go="more" style="display:inline">Aur tab</button> mein free key daalein.</p>');
+    let x = appbar("Practice", "Not counted in rounds, just for learning") + '<div class="stack">';
+    x += '<section class="card"><h3 style="font-size:1.05rem">Choose a section</h3><div class="row" style="margin-top:12px">' + FULL.map(([k]) => '<button class="chip' + (k === s ? " on" : "") + '" data-a="psec" data-sec="' + k + '">' + SEC[k] + "</button>").join("") + '</div><p class="small muted" style="margin:12px 0">' + (s === "passage" ? "You get one full passage (9 or 10 questions)." : "This section has " + (D.bank[s].length + cn) + " questions. You get 20 at a time.") + '</p><button class="btn block" data-a="prac" data-sec="' + s + '">' + ICON.play + "Start " + SEC[s] + " practice</button></section>";
+    x += '<div class="grid2"><section class="card"><h3 style="font-size:1.02rem">Wrong questions</h3><p class="small muted" style="margin:4px 0 12px">Questions you got wrong before.</p><button class="btn soft block" data-a="mist"' + (wn ? "" : " disabled") + ">Practise " + wn + "</button></section>";
+    x += '<section class="card"><h3 style="font-size:1.02rem">Doubt questions</h3><p class="small muted" style="margin:4px 0 12px">Questions you marked as having a wrong answer.</p><button class="btn soft block" data-a="doubts"' + (dn ? "" : " disabled") + ">View " + dn + "</button></section></div>";
+    x += '<section class="card aicard"><h3 style="font-size:1.05rem">' + sparkIc + ' AI: new questions</h3><p class="small muted" style="margin:4px 0 12px">The AI makes new questions for the section chosen above. AI questions and answers can be wrong. If you doubt one, tap "I think the answer is wrong".</p>';
+    x += s === "passage" ? '<p class="small muted">AI questions are not available for passages. Choose another section.</p>' : '<div class="row"><input id="aitopic" type="text" placeholder="Topic (optional), for example percentage" aria-label="Topic" style="flex:1;min-width:160px"><div class="seg" role="group"><button data-a="aicount" data-n="5" aria-pressed="' + ((ST.settings.aicount || 5) == 5) + '">5</button><button data-a="aicount" data-n="10" aria-pressed="' + ((ST.settings.aicount || 5) == 10) + '">10</button></div></div><button class="btn block" style="margin-top:12px" data-a="aigen"' + (busy ? " disabled" : "") + ">" + (busy ? "AI is making questions..." : "Make questions") + "</button>" + (ai ? "" : '<p class="small muted" style="margin-top:8px">First add a free key in the <button class="linkbtn" data-go="more" style="display:inline">More tab</button>.</p>');
     x += "</section>";
-    x += '<section class="card"><div class="row" style="justify-content:space-between"><div><h3 style="font-size:1.02rem">Yaad rakhne wali cheezein</h3><p class="small muted">Squares, cubes, formulas, Excel, grammar.</p></div><button class="btn soft" data-go="notes">Kholo</button></div></section></div>';
+    x += '<section class="card"><div class="row" style="justify-content:space-between"><div><h3 style="font-size:1.02rem">Quick notes</h3><p class="small muted">Squares, cubes, formulas, Excel and grammar.</p></div><button class="btn soft" data-go="notes">Open</button></div></section></div>';
     return x;
   }
 
   function resultBlock(t) {
     const pct = t.n ? Math.round(t.c / t.n * 100) : 0;
-    let x = '<section class="card"><div class="resulthead">' + ring(pct, t.c + " / " + t.n) + '<div class="counts"><div class="g"><span>✅ Sahi</span><b>' + t.c + '</b></div><div class="b"><span>❌ Ghalat</span><b>' + t.w + '</b></div><div class="s"><span>⏭️ Skip</span><b>' + t.s + "</b></div></div></div>";
+    let x = '<section class="card"><div class="resulthead">' + ring(pct, t.c + " / " + t.n) + '<div class="counts"><div class="g"><span>✅ Correct</span><b>' + t.c + '</b></div><div class="b"><span>❌ Wrong</span><b>' + t.w + '</b></div><div class="s"><span>⏭️ Skipped</span><b>' + t.s + "</b></div></div></div>";
     const w = weakText(t); if (w) x += '<p style="margin-top:14px">' + w + "</p>";
     x += "</section>";
-    x += '<section class="card"><h3 style="font-size:1.05rem">Section ke hisaab se</h3>' + (t.n ? secRows(t) : '<div class="empty"><b>Abhi koi jawab nahi</b>Round shuru karein.</div>') + "</section>";
+    x += '<section class="card"><h3 style="font-size:1.05rem">By section</h3>' + (t.n ? secRows(t) : '<div class="empty"><b>No answers yet</b>Start a round.</div>') + "</section>";
     return x;
   }
   function viewStats() {
     const t = tally(ST.rounds), ts = topicStats();
-    let x = appbar("Total result", "Pehle sawal se ab tak, sab rounds") + '<div class="stack">' + resultBlock(t);
-    if (ts.length) x += '<section class="card"><h3 style="font-size:1.05rem">Topic ke hisaab se</h3><p class="small muted" style="margin:2px 0 4px">Kamzor se mazboot, kisi par dabayein.</p>' + ts.map((o) => '<button class="mrow" data-a="topic" data-t="' + o.k + '"><b>' + esc(o.name) + '</b><span class="pct">' + o.pct + '% <span class="muted small">(' + o.n + ' sawal)</span></span><div class="bar"><i class="g" style="width:' + o.pct + '%"></i><i class="b" style="width:' + (100 - o.pct) + '%"></i></div></button>').join("") + "</section>";
+    let x = appbar("Total result", "From the first question until now, all rounds") + '<div class="stack">' + resultBlock(t);
+    if (ts.length) x += '<section class="card"><h3 style="font-size:1.05rem">By topic</h3><p class="small muted" style="margin:2px 0 4px">Weakest to strongest. Tap one to practise it.</p>' + ts.map((o) => '<button class="mrow" data-a="topic" data-t="' + o.k + '"><b>' + esc(o.name) + '</b><span class="pct">' + o.pct + '% <span class="muted small">(' + o.n + ' questions)</span></span><div class="bar"><i class="g" style="width:' + o.pct + '%"></i><i class="b" style="width:' + (100 - o.pct) + '%"></i></div></button>').join("") + "</section>";
     if (ST.rounds.length) {
-      x += '<h2 class="h-sec">Sab rounds</h2><section class="card tablewrap"><table><thead><tr><th>Round</th><th>Shuru</th><th>Jawab</th><th>Sahi</th></tr></thead><tbody>';
-      ST.rounds.forEach((r) => { const tt = tally([r]); x += "<tr><td>" + r.n + (r.mock ? " (mock)" : r.kind === "quick" ? " (chhota)" : "") + "</td><td>" + esc(r.created) + "</td><td>" + tt.n + "/" + r.items.length + "</td><td>" + tt.c + "</td></tr>"; });
+      x += '<h2 class="h-sec">All rounds</h2><section class="card tablewrap"><table><thead><tr><th>Round</th><th>Started</th><th>Answered</th><th>Correct</th></tr></thead><tbody>';
+      ST.rounds.forEach((r) => { const tt = tally([r]); x += "<tr><td>" + r.n + (r.mock ? " (mock)" : r.kind === "quick" ? " (quick)" : "") + "</td><td>" + esc(r.created) + "</td><td>" + tt.n + "/" + r.items.length + "</td><td>" + tt.c + "</td></tr>"; });
       x += "</tbody></table></section>";
     }
     return x + "</div>";
   }
 
   const NOTES = [
-    ["Squares aur cubes", "<p><b>Squares:</b> 11²=121, 12²=144, 13²=169, 14²=196, 15²=225, 16²=256, 17²=289, 18²=324, 19²=361, 20²=400. Square kabhi 2, 3, 7, 8 par khatam nahi hota.</p><p><b>Cubes:</b> 1, 8, 27, 64, 125, 216, 343, 512, 729, 1000.</p><p><b>Prime:</b> 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47.</p>"],
-    ["Percent aur fraction", "<p>1/2 = 50%, 1/3 = 33.3%, 2/3 = 66.7%, 1/4 = 25%, 3/4 = 75%, 1/5 = 20%, 1/8 = 12.5%, 1/10 = 10%.</p><p>10% = ek zero hata do. 5% = 10% ka adha. Barhat ya kami % = farq / PURANA number x 100.</p>"],
-    ["Maths ke formula", "<p><b>Speed</b> = distance / time. km/h se m/s: x 5/18. <b>Average</b> = total / tadaad. <b>SI</b> = P x R x T / 100. <b>Profit %</b> = profit / kharid x 100. <b>Kaam:</b> workers x days = poora kaam. <b>Rectangle:</b> area = l x w, perimeter = 2(l + w). <b>Circle:</b> area = (22/7) r², gher = 2(22/7) r. <b>Triangle:</b> adha x base x height.</p>"],
-    ["Series aur coding", "<p>Series: farq, farq ka farq, x2, /2, squares, cubes, prime. Letters: A=1 ... Z=26. Coding: har letter kitne aage ya peeche gaya.</p><p>Rank: doosri taraf se = kul + 1 - position. Din: 7 ke multiple hata do. Clock: ghante ka farq x 30.</p>"],
-    ["Syllogism aur rishte", "<p>'All A are B' = A ka dabba B ke andar. 'Some' = kuch. 'All' ko ulta mat karo. Wohi conclusion lo jo PAKKA nikle.</p><p>Maa ka bhai = mamun, maa ki behn = khala, baap ka bhai = chacha, baap ki behn = phuppo. Bhai ka beta = bhatija, behn ka beta = bhanja.</p>"],
-    ["English grammar", "<p>since = waqt ka nuqta (since Monday), for = muddat (for 3 hours). Neither / Each / Every / One of ke baad singular verb. did not ke baad pehla form (did not go). police, people, cattle hamesha plural.</p><p><b>Preposition:</b> good at, weak in, interested in, afraid of, proud of, married to, relevant to, angry with (banda). <b>Plural:</b> analysis > analyses, knife > knives, family > families. <b>Passive:</b> was/were + V3 + by.</p>"],
-    ["Vocabulary ki trick", "<p>Lafz ka mizaaj dekho (achha, bura, shiddat). Lafz ko jumle mein option se badal kar parho. Shakal ke dhoke se bacho (delirious aur delight alag hain). Opposite wale sawal mein teen options ek jaise matlab ke hon to chautha ulta hota hai.</p>"],
-    ["MS Excel formula", "<p>Formula = se shuru. <b>=SUM(A1:A5)</b> jama, <b>=AVERAGE()</b>, <b>=MAX()</b>, <b>=MIN()</b>, <b>=COUNT()</b> sirf numbers, <b>=COUNTA()</b> khali ke ilawa sab, <b>=IF(A1>=50,\"Pass\",\"Fail\")</b>, <b>=SUMIF(range,\"&gt;50\")</b>, <b>=ROUND(x,2)</b>, <b>=UPPER()</b>, <b>=TODAY()</b>, <b>=VLOOKUP(value,table,col,FALSE)</b>. $A$1 absolute (taala). Error: ###### column tang, #DIV/0! zero se bhag, #NAME? naam ghalat.</p>"],
-    ["Excel, Word, PowerPoint shortcuts", "<p><b>Sab mein:</b> Ctrl+C copy, V paste, X cut, Z undo, Y redo, A sab chuno, S save, P print, F find, H replace, B bold, I italic, U underline. <b>Excel:</b> F2 edit, Ctrl+; date, Ctrl+Shift+L filter, Ctrl+Home A1 par, Alt+Enter cell mein nayi line, Ctrl+Space column chuno, Shift+Space row chuno. <b>Word:</b> Ctrl+Enter page break, Ctrl+E center, J justify, F7 spelling. <b>PowerPoint:</b> F5 slideshow, Shift+F5 current slide se, Ctrl+M nayi slide, Esc band.</p>"]
+    ["Squares, cubes and primes", "<p><b>Squares:</b> 11²=121, 12²=144, 13²=169, 14²=196, 15²=225, 16²=256, 17²=289, 18²=324, 19²=361, 20²=400. A square never ends in 2, 3, 7 or 8.</p><p><b>Cubes:</b> 1, 8, 27, 64, 125, 216, 343, 512, 729, 1000.</p><p><b>Primes:</b> 2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47.</p>"],
+    ["Percent and fractions", "<p>1/2 = 50%, 1/3 = 33.3%, 2/3 = 66.7%, 1/4 = 25%, 3/4 = 75%, 1/5 = 20%, 1/8 = 12.5%, 1/10 = 10%.</p><p>10% = remove one zero. 5% = half of 10%. Increase or decrease % = change / OLD number x 100.</p>"],
+    ["Maths formulas", "<p><b>Speed</b> = distance / time. km/h to m/s: x 5/18. <b>Average</b> = total / count. <b>Simple interest</b> = P x R x T / 100. <b>Profit %</b> = profit / cost x 100. <b>Work:</b> workers x days = total work. <b>Rectangle:</b> area = l x w, perimeter = 2(l + w). <b>Circle:</b> area = (22/7) r², circumference = 2(22/7) r. <b>Triangle:</b> half x base x height.</p>"],
+    ["Series and coding", "<p>Series: difference, difference of differences, x2, /2, squares, cubes, primes. Letters: A=1 ... Z=26. Coding: how many steps each letter moved.</p><p>Rank from the other side = total + 1 - position. Days: remove multiples of 7. Clock: difference in hours x 30.</p>"],
+    ["Syllogism and relations", "<p>'All A are B' = circle A inside circle B. 'Some' = partly overlapping. Never reverse 'All'. Pick only the conclusion that is SURE.</p><p>Mother's brother = maternal uncle, mother's sister = maternal aunt, father's brother = paternal uncle, father's sister = paternal aunt. Brother's child = nephew or niece, sister's child = nephew or niece.</p>"],
+    ["English grammar", "<p>since = a point in time (since Monday), for = a period (for 3 hours). After Neither / Each / Every / One of use a singular verb. After 'did not' use the first form (did not go). police, people and cattle are always plural.</p><p><b>Prepositions:</b> good at, weak in, interested in, afraid of, proud of, married to, relevant to, angry with (a person). <b>Plurals:</b> analysis > analyses, knife > knives, family > families. <b>Passive:</b> was/were + V3 + by.</p>"],
+    ["Vocabulary tricks", "<p>Look at the feeling of the word (good, bad, strong). Put each option in the sentence in place of the word. Do not be fooled by words that look alike (delirious and delight are different). In an opposite-meaning question, if three options mean the same thing, the fourth is the opposite.</p>"],
+    ["MS Excel formulas", "<p>A formula starts with =. <b>=SUM(A1:A5)</b> adds, <b>=AVERAGE()</b>, <b>=MAX()</b>, <b>=MIN()</b>, <b>=COUNT()</b> counts numbers only, <b>=COUNTA()</b> counts all non-empty cells, <b>=IF(A1>=50,\"Pass\",\"Fail\")</b>, <b>=SUMIF(range,\"&gt;50\")</b>, <b>=ROUND(x,2)</b>, <b>=UPPER()</b>, <b>=TODAY()</b>, <b>=VLOOKUP(value,table,col,FALSE)</b>. $A$1 is absolute (locked). Errors: ###### column too narrow, #DIV/0! divided by zero, #NAME? wrong name.</p>"],
+    ["Excel, Word and PowerPoint shortcuts", "<p><b>All programs:</b> Ctrl+C copy, V paste, X cut, Z undo, Y redo, A select all, S save, P print, F find, H replace, B bold, I italic, U underline. <b>Excel:</b> F2 edit, Ctrl+; today's date, Ctrl+Shift+L filter, Ctrl+Home go to A1, Alt+Enter new line in a cell, Ctrl+Space select column, Shift+Space select row. <b>Word:</b> Ctrl+Enter page break, Ctrl+E center, Ctrl+J justify, F7 spelling. <b>PowerPoint:</b> F5 slide show, Shift+F5 from this slide, Ctrl+M new slide, Esc to stop.</p>"]
   ];
   function viewNotes() {
-    return appbar("Yaad rakhne wali cheezein", "Test se pehle ek nazar") + '<div class="stack"><button class="btn ghost" data-go="practice" style="justify-self:start">' + ICON.back + 'Wapas</button><section>' + NOTES.map((n, i) => '<details class="acc"' + (i === 0 ? " open" : "") + "><summary>" + n[0] + '</summary><div class="b">' + n[1] + "</div></details>").join("") + "</section></div>";
+    return appbar("Quick notes", "A quick look before the test") + '<div class="stack"><button class="btn ghost" data-go="practice" style="justify-self:start">' + ICON.back + 'Back</button><section>' + NOTES.map((n, i) => '<details class="acc"' + (i === 0 ? " open" : "") + "><summary>" + n[0] + '</summary><div class="b">' + n[1] + "</div></details>").join("") + "</section></div>";
   }
 
   function viewMore() {
     const s = ST.settings, n = Object.keys(D.bank).reduce((a, k) => a + D.bank[k].length, 0) + D.passages.reduce((a, p) => a + p.qs.length, 0);
     const seg = (key, opts) => '<div class="seg" role="group">' + opts.map((o) => '<button data-a="set" data-key="' + key + '" data-val="' + o[0] + '" aria-pressed="' + (String(s[key] || "") === String(o[0])) + '">' + o[1] + "</button>").join("") + "</div>";
-    let x = appbar("Aur", "AI, settings, backup aur madad") + '<div class="stack">';
-    x += '<section class="card aicard"><h3 style="font-size:1.05rem">' + ICON.spark.replace("<svg", '<svg class="ic"') + " AI (apni free key)</h3><p class=\"small muted\" style=\"margin:4px 0 12px\">AI se aasan tareeka, follow-up sawal, naye sawal aur coach milte hain. Key sirf is browser mein rehti hai, backup mein nahi jati. Sirf sawal ka text AI ko jata hai, zaati maloomat nahi. Public computer par key na daalein.</p>";
+    let x = appbar("More", "AI, settings, backup and help") + '<div class="stack">';
+    x += '<section class="card aicard"><h3 style="font-size:1.05rem">' + sparkIc + ' AI (your own free key)</h3><p class="small muted" style="margin:4px 0 12px">AI gives easy explanations, answers your follow-up questions, makes new questions and plans your study. Your key stays only in this browser and is not saved in backups. Only the question text is sent to the AI, never personal details. Do not enter your key on a public computer.</p>';
     x += '<div class="stack"><div><label class="small muted" for="aiprov">Service</label><select id="aiprov"><option value="gemini"' + (AI.provider === "gemini" ? " selected" : "") + '>Google Gemini (aistudio.google.com/apikey)</option><option value="groq"' + (AI.provider === "groq" ? " selected" : "") + '>Groq (console.groq.com/keys)</option><option value="openrouter"' + (AI.provider === "openrouter" ? " selected" : "") + '>OpenRouter (openrouter.ai/keys)</option></select></div>';
-    x += '<div><label class="small muted" for="aikey">API key</label><input id="aikey" type="password" autocomplete="off" placeholder="' + (AI.key ? "Key save hai (naya daalne ke liye likhein)" : "Yahan paste karein") + '"></div><div><label class="small muted" for="aimodel">Model (khali chhodein to default)</label><input id="aimodel" type="text" placeholder="' + esc(AI_DEFAULT[AI.provider]) + '" value="' + esc(AI.model || "") + '"></div></div>';
-    x += '<div class="row" style="margin-top:12px"><button class="btn" data-a="aisave">Save</button><button class="btn alt" data-a="aitest">Test karo</button>' + (AI.key ? '<button class="btn ghost" data-a="aiclear">Key hatao</button>' : "") + '</div><p class="small muted" id="aistatus" style="margin-top:8px">' + (AI.key ? "Key save hai. Service: " + esc(AI.provider) + "." : "Abhi key nahi hai.") + "</p></section>";
-    x += '<section class="card"><h3 style="font-size:1.05rem">Dikhawa aur goal</h3><div class="stack" style="margin-top:12px"><div><div class="small muted" style="margin-bottom:6px">Theme</div>' + seg("theme", [["", "Auto"], ["light", "Roshan"], ["dark", "Andhera"]]) + '</div><div><div class="small muted" style="margin-bottom:6px">Likhai ka size</div>' + seg("fs", [["s", "Chhota"], ["", "Normal"], ["l", "Bada"], ["xl", "Bohat bada"]]) + '</div><div><div class="small muted" style="margin-bottom:6px">Rozana goal (sawal)</div>' + seg("goal", [["15", "15"], ["", "25"], ["40", "40"], ["60", "60"]]) + "</div></div></section>";
-    x += '<section class="card"><h3 style="font-size:1.05rem">Progress ka backup</h3><p class="small muted" style="margin:4px 0 12px">Aap ka hisaab sirf is phone ya browser mein save hai. Doosre device par jane se pehle backup lein.</p><div class="row"><button class="btn alt" data-a="bkcopy">Text copy karo</button><button class="btn alt" data-a="bkfile">File download</button><button class="btn alt" data-a="bkshow">Text daalo</button><label class="btn alt" style="cursor:pointer">File daalo<input type="file" accept="application/json,.json" id="bkfile" class="sr"></label></div><div id="bk" style="margin-top:12px"></div><hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><button class="btn soft" data-a="chat">Chat wala progress daalo (81 sawal)</button></section>';
-    x += '<section class="card"><h3 style="font-size:1.05rem">Phone par app ki tarah</h3><p class="small muted" style="margin:4px 0 12px">Android Chrome: neeche wala button ya menu mein "Install app". iPhone Safari: Share, phir "Add to Home Screen".</p><button class="btn soft" data-a="install"' + (installEvt ? "" : " disabled") + ">App install karo</button></section>";
-    x += '<section><details class="acc"><summary>Kaise chalayein?</summary><div class="b"><ol class="steps"><li>Home par <b>Naya round</b> dabayein.</li><li>Jawab chunein, foran ✅ ya ❌ aur aasan tareeka dikhega.</li><li><b>AI se samjho</b> dabayein, to AI aur aasan karke samjhayega (key chahiye).</li><li>Asal test ki tarah practice ke liye <b>Mock test</b> chunein.</li></ol></div></details>';
-    x += '<details class="acc"><summary>AI ki free key kaise banayein?</summary><div class="b"><ol class="steps"><li>Google account se <b>aistudio.google.com/apikey</b> kholein aur "Create API key" dabayein (muft).</li><li>Key copy karke yahan paste karein, Service "Google Gemini" rakhein, Save aur Test dabayein.</li><li>Gemini na chale to <b>console.groq.com/keys</b> ya <b>openrouter.ai/keys</b> se bhi muft key mil jati hai.</li></ol></div></details>';
-    x += '<details class="acc"><summary>Mera progress kaise bachay?</summary><div class="b"><p>Har jawab ke baad apne aap save hota hai. Browser data saaf karne ya naya phone lene se pehle <b>Text copy</b> ya <b>File download</b> se backup le lein. Naye device par <b>Text daalo</b> ya <b>File daalo</b> se wapas aa jayega.</p></div></details>';
-    x += '<details class="acc"><summary>Sawal kahan se aate hain?</summary><div class="b"><p>Ye official NTS paper nahi hain. ' + n + ' sawal free websites (TestPointPK, studyandexam.com) se hain, aur Model Paper 2 ke sawal maine khud likhe hain. AI ke banaye sawal alag se nishan wale hain. Jawab ghalat ho sakte hain, shak ho to <b>Shak hai</b> dabayein. Naye sawal har 6 ghante baad khud aate hain. Aakhri update: ' + esc(D.updated || "-") + ".</p></div></details></section></div>";
+    x += '<div><label class="small muted" for="aikey">API key</label><input id="aikey" type="password" autocomplete="off" placeholder="' + (AI.key ? "Key is saved (type a new one to replace it)" : "Paste your key here") + '"></div><div><label class="small muted" for="aimodel">Model (leave empty for the default)</label><input id="aimodel" type="text" placeholder="' + esc(AI_DEFAULT[AI.provider]) + '" value="' + esc(AI.model || "") + '"></div></div>';
+    x += '<div class="row" style="margin-top:12px"><button class="btn" data-a="aisave">Save</button><button class="btn alt" data-a="aitest">Test</button>' + (AI.key ? '<button class="btn ghost" data-a="aiclear">Remove key</button>' : "") + '</div><p class="small muted" id="aistatus" style="margin-top:8px">' + (AI.key ? "Key is saved. Service: " + esc(AI.provider) + "." : "No key yet.") + "</p></section>";
+    x += '<section class="card"><h3 style="font-size:1.05rem">Look and goal</h3><div class="stack" style="margin-top:12px"><div><div class="small muted" style="margin-bottom:6px">Theme</div>' + seg("theme", [["", "Auto"], ["light", "Light"], ["dark", "Dark"]]) + '</div><div><div class="small muted" style="margin-bottom:6px">Text size</div>' + seg("fs", [["s", "Small"], ["", "Normal"], ["l", "Large"], ["xl", "Extra large"]]) + '</div><div><div class="small muted" style="margin-bottom:6px">Daily goal (questions)</div>' + seg("goal", [["15", "15"], ["", "25"], ["40", "40"], ["60", "60"]]) + "</div></div></section>";
+    x += '<section class="card"><h3 style="font-size:1.05rem">Backup your progress</h3><p class="small muted" style="margin:4px 0 12px">Your progress is saved only in this phone or browser. Make a backup before you move to another device.</p><div class="row"><button class="btn alt" data-a="bkcopy">Copy text</button><button class="btn alt" data-a="bkfile">Download file</button><button class="btn alt" data-a="bkshow">Paste text</button><label class="btn alt" style="cursor:pointer">Open file<input type="file" accept="application/json,.json" id="bkfile" class="sr"></label></div><div id="bk" style="margin-top:12px"></div><hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><button class="btn soft" data-a="chat">Load my earlier chat progress (81 questions)</button></section>';
+    x += '<section class="card"><h3 style="font-size:1.05rem">Use it like an app on your phone</h3><p class="small muted" style="margin:4px 0 12px">Android Chrome: tap the button below, or use the menu and choose "Install app". iPhone Safari: tap Share, then "Add to Home Screen".</p><button class="btn soft" data-a="install"' + (installEvt ? "" : " disabled") + ">Install app</button></section>";
+    x += '<section><details class="acc"><summary>How do I use this?</summary><div class="b"><ol class="steps"><li>On Home, tap <b>New round</b>.</li><li>Pick an answer. You see ✅ or ❌ and an easy way to solve it.</li><li>Tap <b>Explain with AI</b> for an even easier explanation (needs a key).</li><li>For real test practice, choose <b>Mock test</b>.</li></ol></div></details>';
+    x += '<details class="acc"><summary>How do I get a free AI key?</summary><div class="b"><ol class="steps"><li>Open <b>aistudio.google.com/apikey</b> with your Google account and tap "Create API key" (it is free).</li><li>Copy the key, paste it above, keep the service on "Google Gemini", then tap Save and Test.</li><li>If Gemini does not work, you can also get a free key from <b>console.groq.com/keys</b> or <b>openrouter.ai/keys</b>.</li></ol></div></details>';
+    x += '<details class="acc"><summary>How do I keep my progress safe?</summary><div class="b"><p>Your progress saves after every answer. Before you clear browser data or change phones, use <b>Copy text</b> or <b>Download file</b>. On the new device, use <b>Paste text</b> or <b>Open file</b>.</p></div></details>';
+    x += '<details class="acc"><summary>Where do the questions come from?</summary><div class="b"><p>These are not official NTS papers. ' + n + ' questions come from free websites (TestPointPK, studyandexam.com) and the Model Paper 2 questions were written by me. AI questions are marked separately. Answers can be wrong, so tap "I think the answer is wrong" if you doubt one. New questions are added every 6 hours. Last update: ' + esc(D.updated || "-") + ".</p></div></details></section></div>";
     return x;
   }
 
@@ -387,19 +391,17 @@
     if (!q) { if (CUR.i < CUR.items.length - 1) { CUR.i++; return viewQuiz(); } return viewDone(); }
     const a = ansOf(CUR.i), n = CUR.items.length, locked = a !== null && a !== undefined;
     const answered = CUR.items.filter((z, i) => { const v = ansOf(i); return v !== null && v !== undefined; }).length;
-    let x = '<div class="qbar"><div class="r"><button class="iconbtn" data-go="home" aria-label="Home par jao">' + ICON.x + '</button><div class="t"><b>Sawal ' + (CUR.i + 1) + " / " + n + '</b><span class="pill">' + SEC[q.sec] + '</span></div></div><div class="progress"><i style="width:' + answered / n * 100 + '%"></i></div></div>';
+    let x = '<div class="qbar"><div class="r"><button class="iconbtn" data-go="home" aria-label="Back to Home">' + ICON.x + '</button><div class="t"><b>Question ' + (CUR.i + 1) + " / " + n + '</b><span class="pill">' + SEC[q.sec] + '</span></div></div><div class="progress"><i style="width:' + answered / n * 100 + '%"></i></div></div>';
     x += qBody(q, a, locked);
     if (locked) {
       const right = a === q.a, skip = a === -1, dq = ST.doubt.indexOf(q.id) >= 0;
-      x += '<div class="verdict ' + (skip ? "skip" : right ? "right" : "wrong") + '" id="verdict" role="status"><span class="em">' + (skip ? "⏭️" : right ? "✅" : "❌") + "</span><div>" + (skip ? "Skip kiya" : right ? "Sahi!" : "Ghalat") + "<small>" + (right ? "Jawab" : "Sahi jawab") + ": (" + L[q.a] + ") " + esc(q.o[q.a]) + "</small></div></div>";
-      x += '<div class="explain">';
-      if (q.e) x += '<div class="tip"><h4>Aasan tareeka (pen aur page)</h4><p>' + esc(q.e) + "</p></div>";
-      if (!right || !q.e) x += '<div class="tip"><h4>' + (right ? "Tareeka" : "Pen aur page se tareeka, calculator nahi") + "</h4><p>" + esc(tipFor(q)) + "</p></div>";
-      if (q.x) x += '<details class="note-d"><summary>' + (q.s && /^AI/.test(q.s) ? "AI ka hal" : "Website ka note") + "</summary><div>" + esc(q.x) + "</div></details>";
-      x += '<div class="row"><button class="btn soft" data-a="aiexplain">' + ICON.spark + "AI se samjho</button><button class=\"linkbtn\" data-a=\"doubt\">" + (dq ? "Shak ka nishan hatao" : "Shak hai, jawab ghalat lagta hai") + '</button></div><div id="aibox" class="stack">' + aiBoxHtml(id) + "</div></div>";
+      x += '<div class="verdict ' + (skip ? "skip" : right ? "right" : "wrong") + '" id="verdict" role="status"><span class="em">' + (skip ? "⏭️" : right ? "✅" : "❌") + "</span><div>" + (skip ? "Skipped" : right ? "Correct!" : "Wrong") + "<small>" + (right ? "Answer" : "Correct answer") + ": (" + L[q.a] + ") " + esc(q.o[q.a]) + "</small></div></div>";
+      x += '<div class="explain"><div class="tip"><h4>' + (right ? "Easy way" : "Easy way with pen and paper (no calculator)") + "</h4><p>" + esc(tipFor(q)) + "</p></div>";
+      if (q.x) x += '<details class="note-d"><summary>' + noteLabel(q) + "</summary><div>" + esc(q.x) + "</div></details>";
+      x += '<div class="row"><button class="btn soft" data-a="aiexplain">' + ICON.spark + "Explain with AI</button><button class=\"linkbtn\" data-a=\"doubt\">" + (dq ? "Remove doubt mark" : "I think the answer is wrong") + '</button></div><div id="aibox" class="stack">' + aiBoxHtml(id) + "</div></div>";
     }
     x += '</div></div><div class="actionbar"><div class="in">';
-    x += locked ? '<button class="btn" data-a="next" id="nextbtn">' + (CUR.i === n - 1 ? "Result dekho" : "Agla sawal") + " " + ICON.arrow + "</button>" : '<button class="btn alt" data-a="skip">Skip</button><button class="btn" disabled>Jawab chunein</button>';
+    x += locked ? '<button class="btn" data-a="next" id="nextbtn">' + (CUR.i === n - 1 ? "See result" : "Next question") + " " + ICON.arrow + "</button>" : '<button class="btn alt" data-a="skip">Skip</button><button class="btn" disabled>Choose an answer</button>';
     return x + "</div></div>";
   }
   function qBody(q, a, locked, mock) {
@@ -434,31 +436,29 @@
   function finish() { if (CUR.round) { CUR.round.idx = CUR.items.length; save(); } CUR.done = true; location.hash = "#/done"; draw(); }
 
   /* ----- mock exam ----- */
-  function startMock() {
-    const r = newRound("full"); r.mock = { t0: Date.now(), limit: 90 * 60 }; r.cur = 0; r.flags = {}; save();
-    openMock(r);
-  }
+  function startMock() { const r = newRound("full"); r.mock = { t0: Date.now(), limit: 90 * 60 }; r.cur = 0; r.flags = {}; save(); openMock(r); }
   function openMock(r) {
     CUR = { items: r.items, i: r.cur || 0, round: r, mode: "mock", done: false, title: "Mock test", confirm: false };
-    location.hash !== "#/quiz" ? (location.hash = "#/quiz") : draw(); startTimer();
+    if (location.hash !== "#/quiz") location.hash = "#/quiz"; else draw();
+    startTimer();
   }
   const mockLeft = () => CUR.round.mock.limit - (Date.now() - CUR.round.mock.t0) / 1000;
   function startTimer() { clearInterval(timerId); timerId = setInterval(() => { if (!CUR || CUR.mode !== "mock" || CUR.done) return clearInterval(timerId); const l = mockLeft(), el = document.getElementById("mtimer"); if (el) { el.textContent = fmt(l); el.classList.toggle("low", l < 300); } if (l <= 0) mockSubmit(true); }, 1000); }
   function viewMock() {
     const r = CUR.round, id = CUR.items[CUR.i], q = BYID[id], n = CUR.items.length, a = r.ans[CUR.i], answered = r.ans.filter((v) => v !== null).length;
-    if (!q) { if (CUR.i < n - 1) { CUR.i++; return viewMock(); } return '<p class="empty"><b>Sawal nahi mila</b>Home par jakar dobara shuru karein.</p>'; }
-    let x = '<div class="qbar"><div class="r"><button class="iconbtn" data-go="home" aria-label="Home par jao (test jaari rahega)">' + ICON.x + '</button><div class="t"><b>Sawal ' + (CUR.i + 1) + " / " + n + '</b><span class="pill">' + SEC_SHORT[q.sec] + '</span><span class="timer" id="mtimer">' + fmt(mockLeft()) + "</span></div></div><div class=\"progress\"><i style=\"width:" + answered / n * 100 + '%"></i></div></div>';
+    if (!q) { if (CUR.i < n - 1) { CUR.i++; return viewMock(); } return '<p class="empty"><b>Question not found</b>Go Home and start again.</p>'; }
+    let x = '<div class="qbar"><div class="r"><button class="iconbtn" data-go="home" aria-label="Back to Home (the test keeps running)">' + ICON.x + '</button><div class="t"><b>Question ' + (CUR.i + 1) + " / " + n + '</b><span class="pill">' + SEC_SHORT[q.sec] + '</span><span class="timer" id="mtimer">' + fmt(mockLeft()) + "</span></div></div><div class=\"progress\"><i style=\"width:" + answered / n * 100 + '%"></i></div></div>';
     x += qBody(q, a === null ? undefined : a, false, true) + "</div></div>";
-    x += '<details class="jump"><summary>Sawalon ki list (' + answered + " / " + n + " jawab diye)</summary><div class=\"cells\">" + CUR.items.map((z, i) => '<button class="cell' + (r.ans[i] !== null ? " ans" : "") + (r.flags[i] ? " flag" : "") + (i === CUR.i ? " cur" : "") + '" data-a="mgo" data-i="' + i + '" aria-label="Sawal ' + (i + 1) + '">' + (i + 1) + "</button>").join("") + "</div></details>";
-    x += '<div class="actionbar"><div class="in"><button class="btn alt" data-a="mnav" data-d="-1"' + (CUR.i === 0 ? " disabled" : "") + ' aria-label="Pichla">' + ICON.back + '</button><button class="btn alt" data-a="mflag" aria-label="Nishan">' + ICON.flag + (r.flags[CUR.i] ? " Hatao" : "") + "</button>";
-    x += CUR.i === n - 1 ? '<button class="btn" data-a="msubmit">' + (CUR.confirm ? "Pakka? Submit karo (" + (n - answered) + " baaqi)" : "Submit") + "</button>" : '<button class="btn" data-a="mnav" data-d="1">Agla ' + ICON.arrow + "</button>";
+    x += '<details class="jump"><summary>Question list (' + answered + " / " + n + " answered)</summary><div class=\"cells\">" + CUR.items.map((z, i) => '<button class="cell' + (r.ans[i] !== null ? " ans" : "") + (r.flags[i] ? " flag" : "") + (i === CUR.i ? " cur" : "") + '" data-a="mgo" data-i="' + i + '" aria-label="Question ' + (i + 1) + '">' + (i + 1) + "</button>").join("") + "</div></details>";
+    x += '<div class="actionbar"><div class="in"><button class="btn alt" data-a="mnav" data-d="-1"' + (CUR.i === 0 ? " disabled" : "") + ' aria-label="Previous">' + ICON.back + '</button><button class="btn alt" data-a="mflag" aria-label="Mark for review">' + ICON.flag + (r.flags[CUR.i] ? " Unmark" : "") + "</button>";
+    x += CUR.i === n - 1 ? '<button class="btn" data-a="msubmit">' + (CUR.confirm ? "Sure? Submit (" + (n - answered) + " left)" : "Submit") + "</button>" : '<button class="btn" data-a="mnav" data-d="1">Next ' + ICON.arrow + "</button>";
     return x + "</div></div>";
   }
   function mockChoose(k) { const r = CUR.round, q = BYID[CUR.items[CUR.i]]; if (k === -1 || k >= q.o.length) return; r.ans[CUR.i] = r.ans[CUR.i] === k ? null : k; r.cur = CUR.i; save(); draw(); }
   function mockSubmit(force) {
     const r = CUR.round, n = r.items.length;
     if (!force && !CUR.confirm) { CUR.confirm = true; draw(); return; }
-    r.ans = r.ans.map((v, i) => (v === null ? -1 : v));
+    r.ans = r.ans.map((v) => (v === null ? -1 : v));
     r.idx = n; r.mock.used = Math.min(r.mock.limit, Math.round((Date.now() - r.mock.t0) / 1000));
     r.items.forEach((id, i) => { const q = BYID[id]; if (q && r.ans[i] !== -1) srsUpdate(q, r.ans[i] === q.a); });
     ST.log[today()] = (ST.log[today()] || 0) + r.ans.filter((v) => v !== -1).length;
@@ -468,16 +468,16 @@
   function viewDone() {
     const r = CUR.round ? [CUR.round] : [{ items: CUR.items, ans: CUR.items.map((z, i) => ansOf(i)) }];
     const t = tally(r);
-    let x = appbar("Natija", CUR.title) + '<div class="stack">' + resultBlock(t);
-    if (CUR.round && CUR.round.mock && CUR.round.mock.used != null) x += '<section class="card"><b>Waqt:</b> ' + fmt(CUR.round.mock.used) + " / 90:00 istemal hua.</section>";
-    if (CUR.round) { const o = tally(ST.rounds); x += '<section class="card"><h3 style="font-size:1.05rem">Overall (pehle sawal se ab tak)</h3><div class="counts" style="margin-top:10px"><div class="g"><span>✅ Sahi</span><b>' + o.c + '</b></div><div class="b"><span>❌ Ghalat</span><b>' + o.w + '</b></div><div class="s"><span>⏭️ Skip</span><b>' + o.s + "</b></div></div></section>"; }
-    x += '<div class="grid2"><button class="btn block" data-a="newround" data-kind="full">Naya round (100)</button><button class="btn alt block" data-a="mist">Ghalat sawal dobara</button></div>';
+    let x = appbar("Result", CUR.title) + '<div class="stack">' + resultBlock(t);
+    if (CUR.round && CUR.round.mock && CUR.round.mock.used != null) x += '<section class="card"><b>Time:</b> ' + fmt(CUR.round.mock.used) + " of 90:00 used.</section>";
+    if (CUR.round) { const o = tally(ST.rounds); x += '<section class="card"><h3 style="font-size:1.05rem">Overall (from the first question)</h3><div class="counts" style="margin-top:10px"><div class="g"><span>✅ Correct</span><b>' + o.c + '</b></div><div class="b"><span>❌ Wrong</span><b>' + o.w + '</b></div><div class="s"><span>⏭️ Skipped</span><b>' + o.s + "</b></div></div></section>"; }
+    x += '<div class="grid2"><button class="btn block" data-a="newround" data-kind="full">New round (100)</button><button class="btn alt block" data-a="mist">Practise wrong questions</button></div>';
     let rev = "";
     r[0].items.forEach((id, i) => {
       const q = BYID[id], a = r[0].ans[i]; if (!q || a === null || a === undefined || a === q.a) return;
-      rev += '<details class="rev"><summary><span class="small muted">Sawal ' + (i + 1) + " &middot; " + SEC_SHORT[q.sec] + '</span><span class="q">' + esc(q.q) + '</span></summary><div class="body"><div>' + (a === -1 ? "⏭️ Chhoda" : "❌ Aap ne: (" + L[a] + ") " + esc(q.o[a])) + "</div><div>✅ Sahi: <b>(" + L[q.a] + ") " + esc(q.o[q.a]) + '</b></div><div class="tip"><p>' + esc(q.e || tipFor(q)) + "</p></div></div></details>";
+      rev += '<details class="rev"><summary><span class="small muted">Question ' + (i + 1) + " &middot; " + SEC_SHORT[q.sec] + '</span><span class="q">' + esc(q.q) + '</span></summary><div class="body"><div>' + (a === -1 ? "⏭️ Skipped" : "❌ Your answer: (" + L[a] + ") " + esc(q.o[a])) + "</div><div>✅ Correct: <b>(" + L[q.a] + ") " + esc(q.o[q.a]) + '</b></div><div class="tip"><p>' + esc(tipFor(q)) + "</p></div></div></details>";
     });
-    return x + '<h2 class="h-sec">Ghalat aur chhute hue sawal</h2>' + (rev || '<div class="card empty"><b>Koi ghalti nahi!</b>Sab sawal sahi hue.</div>') + "</div>";
+    return x + '<h2 class="h-sec">Wrong and skipped questions</h2>' + (rev || '<div class="card empty"><b>No mistakes!</b>You got every question right.</div>') + "</div>";
   }
 
   /* ---------- routing and drawing ---------- */
@@ -513,23 +513,24 @@
   }
 
   /* ---------- backup ---------- */
-  const exportText = () => JSON.stringify({ rounds: ST.rounds, doubt: ST.doubt, log: ST.log, settings: ST.settings, srs: ST.srs, custom: ST.custom, time: ST.time, coach: ST.coach });
+  const exportText = () => JSON.stringify({ rounds: ST.rounds, doubt: ST.doubt, log: ST.log, settings: ST.settings, srs: ST.srs, custom: ST.custom, time: ST.time, coach: ST.coach, chatImported: ST.chatImported });
   function importText(txt) {
     const o = JSON.parse(txt); if (!o || !Array.isArray(o.rounds)) throw new Error("bad");
-    ST.rounds = o.rounds; ST.doubt = o.doubt || []; ST.log = o.log || {}; ST.settings = o.settings || ST.settings; ST.srs = o.srs || {}; ST.custom = o.custom || {}; ST.time = o.time || {}; ST.coach = o.coach; ST.srsSeeded = 1;
+    ST.rounds = o.rounds; ST.doubt = o.doubt || []; ST.log = o.log || {}; ST.settings = o.settings || ST.settings; ST.srs = o.srs || {}; ST.custom = o.custom || {}; ST.time = o.time || {}; ST.coach = o.coach; ST.srsSeeded = 1; ST.chatImported = 1;
     indexAll(); save(); applySettings();
   }
-  function importChat() {
-    const o = window.MIS_CHAT_PROGRESS; if (!o) return toast("Chat progress ki file nahi mili");
+  function importChat(silent) {
+    const o = window.MIS_CHAT_PROGRESS; if (!o) { if (!silent) toast("The chat progress file was not found."); return; }
     const r0 = o.rounds[0], sig = r0.created + "|" + r0.items.length;
-    if (ST.rounds.some((r) => r.created + "|" + r.items.length === sig)) return toast("Ye chat progress pehle se daala hua hai");
-    const r = JSON.parse(JSON.stringify(r0)); r.n = ST.rounds.length + 1; adoptSnaps(r); ST.rounds.push(r);
+    if (ST.rounds.some((r) => r.created + "|" + r.items.length === sig)) { if (!silent) toast("Your chat progress is already loaded."); return; }
+    const r = JSON.parse(JSON.stringify(r0)); r.n = ST.rounds.length + 1; adoptSnaps(r); ST.rounds.push(r); ST.chatImported = 1;
     r.items.forEach((id, i) => { const q = BYID[id]; if (q && r.ans[i] !== null && r.ans[i] !== undefined && r.ans[i] !== -1 && r.ans[i] !== q.a) ST.srs[id] = { box: 0, due: today() }; });
-    save(); toast("Chat ka progress aa gaya: Round " + r.n); go("home");
+    save();
+    if (!silent) { toast("Chat progress loaded as Round " + r.n); go("home"); } else setTimeout(() => toast("Your earlier progress is loaded. Continue from Question " + (r.idx + 1) + "."), 600);
   }
   function copyText(txt) {
-    const fb = () => { document.getElementById("bk").innerHTML = '<textarea id="bkt" readonly></textarea>'; const ta = document.getElementById("bkt"); ta.value = txt; ta.select(); toast("Text chuna hua hai, copy kar lein"); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => toast("Backup copy ho gaya. Kahin save kar lein."), fb); else fb();
+    const fb = () => { document.getElementById("bk").innerHTML = '<textarea id="bkt" readonly></textarea>'; const ta = document.getElementById("bkt"); ta.value = txt; ta.select(); toast("The text is selected. Copy it now."); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => toast("Backup copied. Save it somewhere safe."), fb); else fb();
   }
 
   /* ---------- events ---------- */
@@ -541,7 +542,7 @@
     switch (a) {
       case "theme": { const dark = ST.settings.theme === "dark" || (!ST.settings.theme && matchMedia("(prefers-color-scheme: dark)").matches); ST.settings.theme = dark ? "light" : "dark"; save(); applySettings(); break; }
       case "set": { const k = b.getAttribute("data-key"), v = b.getAttribute("data-val"); if (v) ST.settings[k] = v; else delete ST.settings[k]; save(); applySettings(); draw(); break; }
-      case "newround": { const cr = currentRound(); if (cr && b.getAttribute("data-confirm") !== "1") { b.setAttribute("data-confirm", "1"); b.textContent = "Round " + cr.n + " adhoora hai. Phir dabao to naya shuru"; return; } const r = newRound(b.getAttribute("data-kind") || "full"); startQuiz(r.items, { round: r, title: "Round " + r.n }); break; }
+      case "newround": { const cr = currentRound(); if (cr && b.getAttribute("data-confirm") !== "1") { b.setAttribute("data-confirm", "1"); b.textContent = "Round " + cr.n + " is not finished. Tap again to start a new one"; return; } const r = newRound(b.getAttribute("data-kind") || "full"); startQuiz(r.items, { round: r, title: "Round " + r.n }); break; }
       case "resume": { const r = currentRound(); if (!r) break; if (r.mock) openMock(r); else startQuiz(r.items, { round: r, title: "Round " + r.n }); break; }
       case "mock": if (!currentRound()) startMock(); break;
       case "mnav": { CUR.i = Math.max(0, Math.min(CUR.items.length - 1, CUR.i + +b.getAttribute("data-d"))); CUR.round.cur = CUR.i; CUR.confirm = false; save(); draw(); window.scrollTo(0, 0); break; }
@@ -552,8 +553,8 @@
       case "psec": ST.settings.psec = b.getAttribute("data-sec"); save(); draw(); break;
       case "prac": { const s = b.getAttribute("data-sec"); startQuiz(practiceItems(s), { title: SEC[s] + " practice" }); break; }
       case "topic": { const k = +b.getAttribute("data-t"), pool = shuffle(allQs().filter((q) => tipIdx(q) === k)).slice(0, 15); if (pool.length) startQuiz(pool.map((q) => q.id), { title: TIPS[k][0] + " practice" }); break; }
-      case "mist": { const w = wrongIds(); if (w.length) startQuiz(shuffle(w), { title: "Ghalat sawal" }); break; }
-      case "doubts": { const d = ST.doubt.filter((id) => BYID[id]); if (d.length) startQuiz(shuffle(d), { title: "Shak wale sawal" }); break; }
+      case "mist": { const w = wrongIds(); if (w.length) startQuiz(shuffle(w), { title: "Wrong questions" }); break; }
+      case "doubts": { const d = ST.doubt.filter((id) => BYID[id]); if (d.length) startQuiz(shuffle(d), { title: "Doubt questions" }); break; }
       case "skip": choose(-1); break;
       case "next": next(); break;
       case "doubt": { const id = CUR.items[CUR.i], k = ST.doubt.indexOf(id); if (k >= 0) ST.doubt.splice(k, 1); else ST.doubt.push(id); save(); draw(); break; }
@@ -562,25 +563,25 @@
       case "aicount": ST.settings.aicount = +b.getAttribute("data-n"); save(); draw(); break;
       case "aigen": { const t = (document.getElementById("aitopic") || {}).value || ""; aiGenerate(ST.settings.psec || "ana", ST.settings.aicount || 5, t.trim()); break; }
       case "coach": aiCoach(); break;
-      case "aisave": { const k = document.getElementById("aikey").value.trim(); AI.provider = document.getElementById("aiprov").value; AI.model = document.getElementById("aimodel").value.trim(); if (k) AI.key = k; saveAI(); toast("AI settings save ho gayi"); draw(); break; }
-      case "aiclear": AI.key = ""; saveAI(); toast("Key hata di gayi"); draw(); break;
+      case "aisave": { const k = document.getElementById("aikey").value.trim(); AI.provider = document.getElementById("aiprov").value; AI.model = document.getElementById("aimodel").value.trim(); if (k) AI.key = k; saveAI(); toast("AI settings saved"); draw(); break; }
+      case "aiclear": AI.key = ""; saveAI(); toast("Key removed"); draw(); break;
       case "aitest": {
         const k = document.getElementById("aikey").value.trim(), st = document.getElementById("aistatus");
         AI.provider = document.getElementById("aiprov").value; AI.model = document.getElementById("aimodel").value.trim(); if (k) AI.key = k; saveAI();
-        st.textContent = "Test ho raha hai..."; try { const r = await callAI("Sirf ek chhota jumla Roman Urdu mein do.", [{ role: "user", content: "Salam kaho." }], 60); st.textContent = "Chal raha hai. AI ne kaha: " + r.replace(/\*\*/g, "").slice(0, 80); } catch (er) { st.textContent = aiError(er); } break;
+        st.textContent = "Testing..."; try { const r = await callAI("Reply with one short sentence in simple English.", [{ role: "user", content: "Say hello." }], 60); st.textContent = "It works. The AI said: " + r.replace(/\*\*/g, "").slice(0, 80); } catch (er) { st.textContent = aiError(er); } break;
       }
       case "bkcopy": copyText(exportText()); break;
-      case "bkfile": { const blob = new Blob([exportText()], { type: "application/json" }), u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = "mis-quiz-backup-" + today() + ".json"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); toast("Backup file download ho rahi hai"); break; }
-      case "bkshow": document.getElementById("bk").innerHTML = '<p class="small muted">Backup ka text yahan paste karein, phir Daalo dabayein.</p><textarea id="bkt"></textarea><div class="row" style="margin-top:8px"><button class="btn" data-a="bkgo">Daalo</button></div>'; break;
-      case "bkgo": try { importText(document.getElementById("bkt").value); toast("Backup wapas aa gaya"); go("home"); } catch (er) { toast("Ye backup sahi nahi laga"); } break;
-      case "chat": importChat(); break;
+      case "bkfile": { const blob = new Blob([exportText()], { type: "application/json" }), u = URL.createObjectURL(blob), l = document.createElement("a"); l.href = u; l.download = "mis-quiz-backup-" + today() + ".json"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); toast("Your backup file is downloading"); break; }
+      case "bkshow": document.getElementById("bk").innerHTML = '<p class="small muted">Paste your backup text here, then tap Restore.</p><textarea id="bkt"></textarea><div class="row" style="margin-top:8px"><button class="btn" data-a="bkgo">Restore</button></div>'; break;
+      case "bkgo": try { importText(document.getElementById("bkt").value); toast("Backup restored"); go("home"); } catch (er) { toast("That backup does not look right"); } break;
+      case "chat": importChat(false); break;
       case "install": if (installEvt) { installEvt.prompt(); installEvt = null; } break;
     }
   });
   document.addEventListener("change", (e) => {
     if (e.target.id === "aiprov") { const m = document.getElementById("aimodel"); if (m) m.placeholder = AI_DEFAULT[e.target.value]; return; }
     if (e.target.id !== "bkfile" || !e.target.files[0]) return;
-    const fr = new FileReader(); fr.onload = () => { try { importText(fr.result); toast("Backup wapas aa gaya"); go("home"); } catch (er) { toast("Ye file sahi nahi lagi"); } }; fr.readAsText(e.target.files[0]);
+    const fr = new FileReader(); fr.onload = () => { try { importText(fr.result); toast("Backup restored"); go("home"); } catch (er) { toast("That file does not look right"); } }; fr.readAsText(e.target.files[0]);
   });
   document.addEventListener("keydown", (e) => {
     const tag = (document.activeElement || {}).tagName;
@@ -597,7 +598,7 @@
   const mq = matchMedia("(prefers-color-scheme: dark)"); if (mq.addEventListener) mq.addEventListener("change", () => applySettings());
 
   /* ---------- boot ---------- */
-  if (!D || !D.bank) { root.innerHTML = '<p class="empty"><b>Sawalon ki file nahi mili</b>data/questions.js dobara upload karein.</p>'; return; }
+  if (!D || !D.bank) { root.innerHTML = '<p class="empty"><b>The questions file was not found</b>Upload data/questions.js again.</p>'; return; }
   initState(); draw();
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();

@@ -1,7 +1,7 @@
 {
   "name": "MIS Officer Practice Test",
   "short_name": "MIS Quiz",
-  "description": "NTS MIS Officer test ki tayyari",
+  "description": "Practice for the NTS MIS Officer test",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

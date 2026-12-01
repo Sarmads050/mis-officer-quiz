@@ -26,6 +26,13 @@ EXCEL = re.compile(r"excel|spreadsheet|worksheet|workbook|vlookup|hlookup|pivot|
 NOEXCEL = re.compile(r"ms word|in word\b|powerpoint|slide|\bsql\b|database|access\b|operating system|hardware", re.I)
 
 
+AR = re.compile(r"[\u0600-\u06FF\u0750-\u077F]+[\u0600-\u06FF\u0750-\u077F\s\u060C\u06D4\u061F.:,;-]*")
+
+
+def clean_note(s):
+    return re.sub(r"\s+", " ", AR.sub("", s or "")).strip(" -:;")
+
+
 def get(url, tries=3):
     for i in range(tries):
         try:
@@ -49,11 +56,17 @@ def parse(page_html):
             continue
         m = re.search(r"Explanation(.*?)(?:Last verified|<hr)", body, re.S)
         ex = re.sub(r"\s*\n\s*", " ", html.unescape(re.sub(r"<[^>]+>", "\n", m.group(1))).strip())[:300] if m else ""
+        ex = clean_note(ex)
         out.append({"q": q, "o": [o for _, o in opts], "a": [i for i, (c, _) in enumerate(opts) if c == "correct"][0], "x": ex})
     return out
 
 
+ARABIC_Q = re.compile(r"[\u0600-\u06FF]")
+
+
 def keep(topic, q):
+    if ARABIC_Q.search(q["q"] + " ".join(q["o"])):
+        return False
     if len(q["q"]) > 330 or len(q["q"]) < 8 or BAD.search(q["q"]):
         return False
     if any(re.match(r"^(set [ab]|neither a)", o.strip(), re.I) for o in q["o"]):
