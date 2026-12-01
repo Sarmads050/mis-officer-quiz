@@ -223,21 +223,25 @@
         const ver = (n) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]);
         ok.sort((x, y) => (ver(y) - ver(x)) || ((/flash/.test(y) && !/lite/.test(y)) - (/flash/.test(x) && !/lite/.test(x))) || ((/lite/.test(x)) - (/lite/.test(y))) || ((/preview|exp/.test(x)) - (/preview|exp/.test(y))));
         const flash = ok.filter((n) => /flash/.test(n) && !/lite/.test(n) && !/preview|exp/.test(n));
-        return flash[0] || ok[0] || names[0] || "";
+        return flash.concat(ok.filter((n) => flash.indexOf(n) < 0), names.filter((n) => ok.indexOf(n) < 0));
       }
       if (AI.provider === "groq") {
         const j = await getJSON("https://api.groq.com/openai/v1/models", { Authorization: "Bearer " + AI.key });
         const ids = (j.data || []).map((m) => m.id).filter((n) => !/whisper|tts|guard|prompt|embed/i.test(n));
-        return ids.filter((n) => /llama.*70b.*versatile/i.test(n))[0] || ids.filter((n) => /llama|gpt-oss|qwen/i.test(n))[0] || ids[0] || "";
+        const good = ids.filter((n) => /llama.*70b.*versatile/i.test(n)).concat(ids.filter((n) => /llama|gpt-oss|qwen/i.test(n)));
+        return good.concat(ids).filter((n, i, a) => a.indexOf(n) === i);
       }
       const j = await getJSON("https://openrouter.ai/api/v1/models");
       const free = (j.data || []).map((m) => m.id).filter((n) => /:free$/.test(n));
-      return free.filter((n) => /llama.*70b|gemma.*27b|qwen.*(72b|32b)/i.test(n))[0] || free.filter((n) => /llama|gemma|qwen|mistral/i.test(n))[0] || free[0] || "";
-    } catch (e) { return ""; }
+      const best = free.filter((n) => /llama.*70b|gemma.*27b|qwen.*(72b|32b)/i.test(n)).concat(free.filter((n) => /llama|gemma|qwen|mistral/i.test(n)));
+      return best.concat(free).filter((n, i, a) => a.indexOf(n) === i);
+    } catch (e) { return []; }
   }
-  async function callAI(system, messages, maxTokens, retried) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function callAI(system, messages, maxTokens, o) {
+    o = o || {};
     if (!AI || !AI.key) throw new Error("nokey");
-    const model = AI.model || AI_DEFAULT[AI.provider], mt = maxTokens || 1100;
+    const model = o.model || AI.model || AI_DEFAULT[AI.provider], mt = maxTokens || 1100;
     let url, opt, pick;
     if (AI.provider === "gemini") {
       url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(AI.key);
@@ -250,9 +254,17 @@
     }
     let res;
     try { res = await fetch(url, opt); } catch (e) { throw new Error("net"); }
-    if (res.status === 404 && !retried) {
-      const m = await detectModel();
-      if (m && m !== model) { AI.model = m; saveAI(); return callAI(system, messages, maxTokens, true); }
+    if (res.status === 404 && !o.retried) {
+      const m = (await detectModel())[0];
+      if (m && m !== model) { AI.model = m; saveAI(); return callAI(system, messages, maxTokens, { retried: true }); }
+    }
+    if ([429, 500, 502, 503, 504].indexOf(res.status) >= 0) {
+      const at = o.attempt || 0;
+      if (at < 2) { await sleep(1500 * (at + 1)); return callAI(system, messages, maxTokens, { attempt: at + 1, retried: o.retried, model: o.model, fallback: o.fallback }); }
+      if (!o.fallback) {
+        const alt = (await detectModel()).filter((n) => n !== model && n !== AI.model)[0] || (AI.provider === "gemini" ? ["gemini-2.5-flash-lite", "gemini-2.0-flash"].filter((n) => n !== model)[0] : "");
+        if (alt) { try { return await callAI(system, messages, maxTokens, { model: alt, fallback: true, retried: true, attempt: 1 }); } catch (e2) { /* report the first error below */ } }
+      }
     }
     if (!res.ok) { const e = new Error("http"); e.status = res.status; throw e; }
     const out = pick(await res.json());
@@ -266,6 +278,7 @@
     if (e.status === 401 || e.status === 403 || e.status === 400) return "The key or model does not look right (code " + e.status + "). Check the More tab.";
     if (e.status === 404) return "The AI model was not found (code 404). In the More tab, clear the Model box and tap Test. If it still fails, try another service.";
     if (e.status === 429) return "The free AI limit is used up for now. Try again later.";
+    if (e.status === 500 || e.status === 502 || e.status === 503 || e.status === 504) return "The AI service is busy right now (code " + e.status + "). The app already tried again and tried another model. Wait a minute and tap again, or change the Service in the More tab.";
     return "The AI did not answer (code " + (e.status || "?") + ").";
   }
   function qText(q, a) {
